@@ -24,8 +24,6 @@
 
     //added some cherry on top
     "ignoreDeprecations": "6.0",
-    
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     }
