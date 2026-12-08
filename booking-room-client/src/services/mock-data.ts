@@ -1,39 +1,62 @@
-import type { Booking, Room } from '@/types/booking'
+import type { Booking, Facility, Room } from '@/types/booking'
+
+export const MOCK_FACILITIES: Facility[] = [
+  { id: 1, name: 'Proyektor' },
+  { id: 2, name: 'Sound System' },
+  { id: 3, name: 'Whiteboard' },
+  { id: 4, name: 'TV LED 65"' },
+  { id: 5, name: 'Video Conference' },
+  { id: 6, name: 'PC Lab' },
+]
 
 export const MOCK_ROOMS: Room[] = [
   {
     id: 1,
-    name: 'Training Center',
+    name: 'Madrid',
     floorOrLocation: 'Lt. 37',
-    capacity: 40,
+    capacity: 30,
     isActive: true,
-    facilities: [
-      { id: 1, name: 'Proyektor' },
-      { id: 2, name: 'Sound System' },
-      { id: 3, name: 'Whiteboard' },
-    ],
+    facilities: [MOCK_FACILITIES[0], MOCK_FACILITIES[1], MOCK_FACILITIES[2]],
   },
   {
     id: 2,
-    name: 'Osaka',
+    name: 'Manchester',
     floorOrLocation: 'Lt. 37',
-    capacity: 12,
+    capacity: 25,
     isActive: true,
-    facilities: [
-      { id: 4, name: 'TV LED 65"' },
-      { id: 5, name: 'Video Conference' },
-    ],
+    facilities: [MOCK_FACILITIES[0], MOCK_FACILITIES[2]],
   },
   {
     id: 3,
-    name: 'Amsterdam',
+    name: 'Munich',
     floorOrLocation: 'Lt. 37',
+    capacity: 20,
+    isActive: true,
+    facilities: [MOCK_FACILITIES[3], MOCK_FACILITIES[2]],
+  },
+  {
+    id: 4,
+    name: 'Valencia',
+    floorOrLocation: 'Lt. 37',
+    capacity: 20,
+    isActive: true,
+    facilities: [MOCK_FACILITIES[3], MOCK_FACILITIES[4]],
+  },
+  {
+    id: 5,
+    name: 'Osaka',
+    floorOrLocation: 'IT Camp',
+    capacity: 12,
+    isActive: true,
+    facilities: [MOCK_FACILITIES[3], MOCK_FACILITIES[4]],
+  },
+  {
+    id: 6,
+    name: 'Amsterdam',
+    floorOrLocation: 'IT Camp',
     capacity: 10,
     isActive: true,
-    facilities: [
-      { id: 3, name: 'Whiteboard' },
-      { id: 4, name: 'TV LED 65"' },
-    ],
+    facilities: [MOCK_FACILITIES[2], MOCK_FACILITIES[3]],
   },
 ]
 
@@ -41,7 +64,7 @@ export const MOCK_BOOKINGS: Booking[] = [
   {
     id: 101,
     roomId: 1,
-    roomName: 'Training Center',
+    roomName: 'Madrid',
     bookedByName: 'Budi Santoso',
     divisionOrContact: 'IT Application',
     eventTitle: 'Onboarding Magang Batch 4',
@@ -51,13 +74,35 @@ export const MOCK_BOOKINGS: Booking[] = [
   },
   {
     id: 102,
-    roomId: 2,
+    roomId: 1,
+    roomName: 'Madrid',
+    bookedByName: 'Agung Kurniawan',
+    divisionOrContact: 'Academy Ops',
+    eventTitle: 'Briefing Trainer',
+    startTime: '2026-12-08T15:00:00',
+    endTime: '2026-12-08T17:00:00',
+    status: 'CONFIRMED',
+  },
+  {
+    id: 103,
+    roomId: 5,
     roomName: 'Osaka',
     bookedByName: 'Siti Rahma',
     divisionOrContact: 'Product Team',
     eventTitle: 'Sprint Planning',
     startTime: '2026-12-08T13:30:00',
-    endTime: '2026-12-08T15:00:00',
+    endTime: '2026-12-08T15:30:00',
+    status: 'CONFIRMED',
+  },
+  {
+    id: 104,
+    roomId: 2,
+    roomName: 'Manchester',
+    bookedByName: 'Dimas Pratama',
+    divisionOrContact: 'Enterprise Training',
+    eventTitle: 'Microsoft Build Intelligence',
+    startTime: '2026-12-09T09:00:00',
+    endTime: '2026-12-11T17:00:00',
     status: 'CONFIRMED',
   },
 ]
