@@ -1,0 +1,307 @@
+import { useEffect, useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { Plus, X } from 'lucide-react'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { useCreateRoom, useFacilities, useUpdateRoom } from '@/hooks/use-rooms'
+import type { Room } from '@/types/booking'
+
+const roomFormSchema = z.object({
+  name: z.string().min(2, 'Nama ruangan minimal 2 karakter'),
+  floorOrLocation: z.string().min(2, 'Lokasi/lantai wajib diisi'),
+  capacity: z.coerce.number().min(1, 'Kapasitas minimal 1 orang'),
+  isActive: z.boolean(),
+})
+
+type RoomFormValues = z.infer<typeof roomFormSchema>
+
+interface RoomFormModalProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  editingRoom?: Room | null
+}
+
+export function RoomFormModal({
+  open,
+  onOpenChange,
+  editingRoom,
+}: RoomFormModalProps) {
+  const { data: existingFacilities = [] } = useFacilities()
+  const createRoom = useCreateRoom()
+  const updateRoom = useUpdateRoom()
+
+  const [selectedFacilities, setSelectedFacilities] = useState<string[]>([])
+  const [newFacilityInput, setNewFacilityInput] = useState('')
+
+  const {
+    register,
+    handleSubmit,
+    reset,
+    watch,
+    setValue,
+    formState: { errors },
+  } = useForm<RoomFormValues>({
+    resolver: zodResolver(roomFormSchema),
+    defaultValues: {
+      name: '',
+      floorOrLocation: 'Lt. 37',
+      capacity: 10,
+      isActive: true,
+    },
+  })
+
+  const isActiveValue = watch('isActive')
+
+  useEffect(() => {
+    if (!open) return
+
+    if (editingRoom) {
+      reset({
+        name: editingRoom.name,
+        floorOrLocation: editingRoom.floorOrLocation,
+        capacity: editingRoom.capacity,
+        isActive: editingRoom.isActive,
+      })
+      setSelectedFacilities(editingRoom.facilities.map((f) => f.name))
+    } else {
+      reset({
+        name: '',
+        floorOrLocation: 'Lt. 37',
+        capacity: 10,
+        isActive: true,
+      })
+      setSelectedFacilities([])
+    }
+    setNewFacilityInput('')
+  }, [open, editingRoom, reset])
+
+  const handleAddFacility = (name: string) => {
+    const trimmed = name.trim()
+    if (!trimmed) return
+    const alreadyExists = selectedFacilities.some(
+      (item) => item.toLowerCase() === trimmed.toLowerCase(),
+    )
+    if (!alreadyExists) {
+      setSelectedFacilities((prev) => [...prev, trimmed])
+    }
+    setNewFacilityInput('')
+  }
+
+  const handleRemoveFacility = (name: string) => {
+    setSelectedFacilities((prev) => prev.filter((item) => item !== name))
+  }
+
+  const onSubmit = async (values: RoomFormValues) => {
+    const payload = {
+      ...values,
+      facilityNames: selectedFacilities,
+    }
+
+    if (editingRoom) {
+      await updateRoom.mutateAsync({ id: editingRoom.id, payload })
+    } else {
+      await createRoom.mutateAsync(payload)
+    }
+
+    onOpenChange(false)
+  }
+
+  const isPending = createRoom.isPending || updateRoom.isPending
+
+  // Saran fasilitas yang belum dipilih
+  const suggestedFacilities = existingFacilities.filter(
+    (fac) =>
+      !selectedFacilities.some(
+        (sel) => sel.toLowerCase() === fac.name.toLowerCase(),
+      ),
+  )
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>
+            {editingRoom ? 'Edit Ruangan' : 'Tambah Ruangan Baru'}
+          </DialogTitle>
+          <DialogDescription>
+            Atur detail ruangan, kapasitas, serta daftar fasilitas yang
+            tersedia.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="room-name">Nama Ruangan</Label>
+              <Input
+                id="room-name"
+                placeholder="Contoh: Madrid"
+                {...register('name')}
+              />
+              {errors.name && (
+                <p className="text-xs text-red-500">{errors.name.message}</p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="room-location">Lantai / Lokasi</Label>
+              <Input
+                id="room-location"
+                placeholder="Contoh: Lt. 37 / IT Camp"
+                {...register('floorOrLocation')}
+              />
+              {errors.floorOrLocation && (
+                <p className="text-xs text-red-500">
+                  {errors.floorOrLocation.message}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="room-capacity">Kapasitas (Orang)</Label>
+              <Input
+                id="room-capacity"
+                type="number"
+                min={1}
+                {...register('capacity')}
+              />
+              {errors.capacity && (
+                <p className="text-xs text-red-500">
+                  {errors.capacity.message}
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Status Ruangan</Label>
+              <div className="flex h-9 items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={isActiveValue ? 'default' : 'outline'}
+                  onClick={() => setValue('isActive', true)}
+                >
+                  Aktif
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant={!isActiveValue ? 'destructive' : 'outline'}
+                  onClick={() => setValue('isActive', false)}
+                >
+                  Nonaktif
+                </Button>
+              </div>
+            </div>
+          </div>
+
+          {/* Pengelolaan Fasilitas */}
+          <div className="space-y-2">
+            <Label>Fasilitas Ruangan</Label>
+
+            {/* Fasilitas Terpilih */}
+            <div className="flex min-h-10 flex-wrap gap-1.5 rounded-md border bg-slate-50 p-2">
+              {selectedFacilities.length === 0 ? (
+                <span className="text-xs text-slate-400">
+                  Belum ada fasilitas dipilih
+                </span>
+              ) : (
+                selectedFacilities.map((fac) => (
+                  <Badge
+                    key={fac}
+                    variant="secondary"
+                    className="flex items-center gap-1 pr-1"
+                  >
+                    {fac}
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveFacility(fac)}
+                      className="rounded-full p-0.5 hover:bg-slate-300"
+                    >
+                      <X className="h-3 w-3" />
+                    </button>
+                  </Badge>
+                ))
+              )}
+            </div>
+
+            {/* Input Fasilitas Baru */}
+            <div className="flex gap-2">
+              <Input
+                placeholder="Ketik nama fasilitas baru..."
+                value={newFacilityInput}
+                onChange={(e) => setNewFacilityInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    handleAddFacility(newFacilityInput)
+                  }
+                }}
+              />
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => handleAddFacility(newFacilityInput)}
+              >
+                <Plus className="mr-1 h-4 w-4" />
+                Tambah
+              </Button>
+            </div>
+
+            {/* Pilihan Cepat Fasilitas Tersedia */}
+            {suggestedFacilities.length > 0 && (
+              <div className="pt-1">
+                <p className="mb-1 text-xs text-slate-500">
+                  Klik untuk menambahkan cepat:
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {suggestedFacilities.map((fac) => (
+                    <button
+                      key={fac.id}
+                      type="button"
+                      onClick={() => handleAddFacility(fac.name)}
+                      className="rounded-full border border-dashed border-slate-300 bg-white px-2.5 py-0.5 text-xs text-slate-600 transition-colors hover:border-slate-900 hover:text-slate-900"
+                    >
+                      + {fac.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
+              Batal
+            </Button>
+            <Button type="submit" disabled={isPending}>
+              {isPending
+                ? 'Menyimpan...'
+                : editingRoom
+                  ? 'Simpan Perubahan'
+                  : 'Tambah Ruangan'}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

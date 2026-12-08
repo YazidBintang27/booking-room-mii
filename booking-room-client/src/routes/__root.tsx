@@ -1,45 +1,54 @@
 import { createRootRoute, Link, Outlet } from '@tanstack/react-router'
-import { TanStackRouterDevtools } from '@tanstack/router-devtools'
 import { CalendarDays, DoorOpen } from 'lucide-react'
 import { Toaster } from '@/components/ui/sonner'
 
 export const Route = createRootRoute({
-  component: () => (
+  component: RootLayout,
+})
+
+function RootLayout() {
+  return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
-      {/* Top Navbar Admin */}
-      <header className="sticky top-0 z-10 border-b bg-white px-6 py-3">
-        <div className="mx-auto flex max-w-6xl items-center justify-between">
-          <div className="flex items-center gap-2 font-semibold">
-            <CalendarDays className="h-5 w-5 text-primary" />
-            <span>Admin Room Booking</span>
+      {/* Top Navbar */}
+      <header className="sticky top-0 z-30 border-b bg-white">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center gap-3">
+            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-900 text-white font-bold">
+              MR
+            </div>
+            <div>
+              <p className="text-sm font-bold leading-none">Room Monitoring</p>
+              <p className="mt-1 text-xs text-slate-500">Admin Dashboard</p>
+            </div>
           </div>
 
-          <nav className="flex items-center gap-2">
+          <nav className="flex items-center gap-1">
             <Link
               to="/"
-              className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 [&.active]:bg-slate-900 [&.active]:text-white"
+              search={{ date: undefined }}
+              activeOptions={{ exact: true }}
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-slate-900 [&.active]:text-white"
             >
               <CalendarDays className="h-4 w-4" />
-              Jadwal Booking
+              Jadwal Ruangan
             </Link>
             <Link
               to="/rooms"
-              className="flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 [&.active]:bg-slate-900 [&.active]:text-white"
+              className="flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-slate-900 [&.active]:text-white"
             >
               <DoorOpen className="h-4 w-4" />
-              Ruangan & Fasilitas
+              Kelola Ruangan
             </Link>
           </nav>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-6xl p-6">
+      <main className="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
         <Outlet />
       </main>
 
       <Toaster richColors position="top-right" />
-      <TanStackRouterDevtools />
     </div>
-  ),
-})
+  )
+}
