@@ -185,8 +185,8 @@ export function BookingFormModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
+        <DialogHeader className="shrink-0 border-b px-4 pt-4 pr-10 pb-3">
           <DialogTitle>
             {editingBooking ? 'Edit Jadwal Booking' : 'Buat Booking Ruangan'}
           </DialogTitle>
@@ -196,196 +196,203 @@ export function BookingFormModal({
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {/* Multi-Pilih Ruangan dengan Validasi joinGroup & Warna Ruangan */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <Label>Pilih Ruangan</Label>
-              {firstSelectedRoom?.joinGroup && (
-                <span className="text-xs font-medium text-indigo-600">
-                  Dapat digabung ({firstSelectedRoom.joinGroup})
-                </span>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              {rooms.map((room) => {
-                const isSelected = watchedRoomIds.includes(room.id)
-                const selectable = isRoomSelectable(room)
-                const theme = getRoomColorTheme(room.id)
-                const isJoinablePartner =
-                  !isSelected &&
-                  selectable &&
-                  Boolean(firstSelectedRoom?.joinGroup)
-
-                return (
-                  <button
-                    key={room.id}
-                    type="button"
-                    disabled={!selectable}
-                    onClick={() => toggleRoomSelection(room.id)}
-                    className={cn(
-                      'flex items-center justify-between rounded-md border border-l-4 px-3 py-2 text-left text-xs transition-all',
-                      theme.borderLeft,
-                      isSelected
-                        ? cn(
-                            theme.pillBg,
-                            theme.pillBorder,
-                            theme.pillText,
-                            'ring-1 ring-slate-400/50 shadow-2xs',
-                          )
-                        : selectable
-                          ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                          : 'cursor-not-allowed border-slate-100 bg-slate-50/70 text-slate-400 opacity-45',
-                    )}
-                  >
-                    <div className="min-w-0 pr-2">
-                      <div className="flex items-center gap-1.5 font-semibold">
-                        <span className="truncate">{room.name}</span>
-                        {isJoinablePartner && (
-                          <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
-                            Gabung
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-0.5 text-[11px] opacity-75">
-                        {room.floorLabel} • {room.capacity} org
-                      </div>
-                    </div>
-
-                    {isSelected && (
-                      <Check
-                        className={cn('h-4 w-4 shrink-0', theme.pillTime)}
-                      />
-                    )}
-                  </button>
-                )
-              })}
-            </div>
-            {errors.roomIds && (
-              <p className="text-xs text-red-500">{errors.roomIds.message}</p>
-            )}
-          </div>
-
-          {/* Tanggal & Jam */}
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="booking-date">Tanggal</Label>
-              <Input id="booking-date" type="date" {...register('date')} />
-              {errors.date && (
-                <p className="text-xs text-red-500">{errors.date.message}</p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="booking-start">Jam Mulai</Label>
-              <Input
-                id="booking-start"
-                type="time"
-                {...register('startHour')}
-              />
-              {errors.startHour && (
-                <p className="text-xs text-red-500">
-                  {errors.startHour.message}
-                </p>
-              )}
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="booking-end">Jam Selesai</Label>
-              <Input id="booking-end" type="time" {...register('endHour')} />
-              {errors.endHour && (
-                <p className="text-xs text-red-500">{errors.endHour.message}</p>
-              )}
-            </div>
-          </div>
-
-          {overlappingBooking && (
-            <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-              <div>
-                <p className="font-semibold">Jadwal bentrok terdeteksi!</p>
-                <p>
-                  Ruangan tersebut sudah dibooking untuk{' '}
-                  <strong>{overlappingBooking.title}</strong> (
-                  {formatTimeRange(
-                    overlappingBooking.startTime,
-                    overlappingBooking.endTime,
-                  )}
-                  ) oleh {overlappingBooking.bookedByName}.
-                </p>
-              </div>
-            </div>
-          )}
-
-          {/* Judul Kegiatan */}
-          <div className="space-y-1.5">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="event-title">Nama Kegiatan / Meeting</Label>
-              <span
-                className={cn(
-                  'text-xs',
-                  watchedTitle.length > 60
-                    ? 'font-semibold text-red-500'
-                    : 'text-slate-400',
-                )}
-              >
-                {watchedTitle.length}/60
-              </span>
-            </div>
-            <Input
-              id="event-title"
-              placeholder="Contoh: Sprint Planning / Training Batch 4"
-              {...register('title')}
-            />
-            {errors.title && (
-              <p className="text-xs text-red-500">{errors.title.message}</p>
-            )}
-          </div>
-
-          {/* Pemesan & Email */}
-          <div className="grid gap-3 sm:grid-cols-2">
+        <form
+          onSubmit={handleSubmit(onSubmit)}
+          className="flex min-h-0 flex-auto flex-col overflow-hidden"
+        >
+          <div className="min-h-0 flex-auto space-y-4 overflow-y-auto overscroll-contain p-4">
+            {/* Multi-Pilih Ruangan dengan Validasi joinGroup & Warna Ruangan */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
-                <Label htmlFor="booked-by">Nama Pemesan / PIC</Label>
+                <Label>Pilih Ruangan</Label>
+                {firstSelectedRoom?.joinGroup && (
+                  <span className="text-xs font-medium text-indigo-600">
+                    Dapat digabung
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                {rooms.map((room) => {
+                  const isSelected = watchedRoomIds.includes(room.id)
+                  const selectable = isRoomSelectable(room)
+                  const theme = getRoomColorTheme(room.id)
+                  const isJoinablePartner =
+                    !isSelected &&
+                    selectable &&
+                    Boolean(firstSelectedRoom?.joinGroup)
+
+                  return (
+                    <button
+                      key={room.id}
+                      type="button"
+                      disabled={!selectable}
+                      onClick={() => toggleRoomSelection(room.id)}
+                      className={cn(
+                        'flex items-center justify-between rounded-md border border-l-4 px-3 py-2 text-left text-xs transition-all',
+                        theme.borderLeft,
+                        isSelected
+                          ? cn(
+                              theme.pillBg,
+                              theme.pillBorder,
+                              theme.pillText,
+                              'ring-1 ring-slate-400/50 shadow-2xs',
+                            )
+                          : selectable
+                            ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                            : 'cursor-not-allowed border-slate-100 bg-slate-50/70 text-slate-400 opacity-45',
+                      )}
+                    >
+                      <div className="min-w-0 pr-2">
+                        <div className="flex items-center gap-1.5 font-semibold">
+                          <span className="truncate">{room.name}</span>
+                          {isJoinablePartner && (
+                            <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
+                              Gabung
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 text-[11px] opacity-75">
+                          {room.floorLabel} • {room.capacity} org
+                        </div>
+                      </div>
+
+                      {isSelected && (
+                        <Check
+                          className={cn('h-4 w-4 shrink-0', theme.pillTime)}
+                        />
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+              {errors.roomIds && (
+                <p className="text-xs text-red-500">{errors.roomIds.message}</p>
+              )}
+            </div>
+
+            {/* Tanggal & Jam */}
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="space-y-1.5">
+                <Label htmlFor="booking-date">Tanggal</Label>
+                <Input id="booking-date" type="date" {...register('date')} />
+                {errors.date && (
+                  <p className="text-xs text-red-500">{errors.date.message}</p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="booking-start">Jam Mulai</Label>
+                <Input
+                  id="booking-start"
+                  type="time"
+                  {...register('startHour')}
+                />
+                {errors.startHour && (
+                  <p className="text-xs text-red-500">
+                    {errors.startHour.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="booking-end">Jam Selesai</Label>
+                <Input id="booking-end" type="time" {...register('endHour')} />
+                {errors.endHour && (
+                  <p className="text-xs text-red-500">
+                    {errors.endHour.message}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {overlappingBooking && (
+              <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <div>
+                  <p className="font-semibold">Jadwal bentrok terdeteksi!</p>
+                  <p>
+                    Ruangan tersebut sudah dibooking untuk{' '}
+                    <strong>{overlappingBooking.title}</strong> (
+                    {formatTimeRange(
+                      overlappingBooking.startTime,
+                      overlappingBooking.endTime,
+                    )}
+                    ) oleh {overlappingBooking.bookedByName}.
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Judul Kegiatan */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <Label htmlFor="event-title">Nama Kegiatan / Meeting</Label>
                 <span
                   className={cn(
                     'text-xs',
-                    watchedBookedBy.length > 40
+                    watchedTitle.length > 60
                       ? 'font-semibold text-red-500'
                       : 'text-slate-400',
                   )}
                 >
-                  {watchedBookedBy.length}/40
+                  {watchedTitle.length}/60
                 </span>
               </div>
               <Input
-                id="booked-by"
-                placeholder="Contoh: Budi Santoso"
-                {...register('bookedByName')}
+                id="event-title"
+                placeholder="Contoh: Sprint Planning / Training Batch 4"
+                {...register('title')}
               />
-              {errors.bookedByName && (
-                <p className="text-xs text-red-500">
-                  {errors.bookedByName.message}
-                </p>
+              {errors.title && (
+                <p className="text-xs text-red-500">{errors.title.message}</p>
               )}
             </div>
 
-            <div className="space-y-1.5">
-              <Label htmlFor="booked-email">Email Pemesan</Label>
-              <Input
-                id="booked-email"
-                type="email"
-                placeholder="budi@metrodata.co.id"
-                {...register('email')}
-              />
-              {errors.email && (
-                <p className="text-xs text-red-500">{errors.email.message}</p>
-              )}
+            {/* Pemesan & Email */}
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="booked-by">Nama Pemesan / PIC</Label>
+                  <span
+                    className={cn(
+                      'text-xs',
+                      watchedBookedBy.length > 40
+                        ? 'font-semibold text-red-500'
+                        : 'text-slate-400',
+                    )}
+                  >
+                    {watchedBookedBy.length}/40
+                  </span>
+                </div>
+                <Input
+                  id="booked-by"
+                  placeholder="Contoh: Budi Santoso"
+                  {...register('bookedByName')}
+                />
+                {errors.bookedByName && (
+                  <p className="text-xs text-red-500">
+                    {errors.bookedByName.message}
+                  </p>
+                )}
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="booked-email">Email Pemesan</Label>
+                <Input
+                  id="booked-email"
+                  type="email"
+                  placeholder="budi@metrodata.co.id"
+                  {...register('email')}
+                />
+                {errors.email && (
+                  <p className="text-xs text-red-500">{errors.email.message}</p>
+                )}
+              </div>
             </div>
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="mx-0 mb-0 shrink-0">
             <Button
               type="button"
               variant="outline"
