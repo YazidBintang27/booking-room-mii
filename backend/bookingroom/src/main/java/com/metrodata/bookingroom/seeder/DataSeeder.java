@@ -60,31 +60,37 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedRooms(Map<String, Facility> f) {
+        String madridValenciaGroup = "FLOOR_37_MADRID_VALENCIA";
+
         List<Room> roomsToSeed = List.of(
                 // Floor 37
-                buildRoom("Madrid", "Meeting Room Madrid - Lantai 37", 10, Floor.FLOOR_37,
+                buildRoom("Madrid", "Meeting Room Madrid - Lantai 37", 10, Floor.FLOOR_37, madridValenciaGroup,
                         f.get("Projector"), f.get("Whiteboard"), f.get("AC"), f.get("Video Conference")),
-                buildRoom("Munich", "Meeting Room Munich - Lantai 37", 10, Floor.FLOOR_37,
+                buildRoom("Munich", "Meeting Room Munich - Lantai 37", 10, Floor.FLOOR_37, null,
                         f.get("Projector"), f.get("Whiteboard"), f.get("AC")),
-                buildRoom("Valencia", "Meeting Room Valencia - Lantai 37", 8, Floor.FLOOR_37,
+                buildRoom("Valencia", "Meeting Room Valencia - Lantai 37", 8, Floor.FLOOR_37, madridValenciaGroup,
                         f.get("Projector"), f.get("Whiteboard"), f.get("AC")),
-                buildRoom("Liverpool", "Meeting Room Liverpool - Lantai 37", 12, Floor.FLOOR_37,
+                buildRoom("Liverpool", "Meeting Room Liverpool - Lantai 37", 12, Floor.FLOOR_37, null,
                         f.get("Projector"), f.get("Whiteboard"), f.get("AC"), f.get("Video Conference")),
-                buildRoom("Manchester", "Meeting Room Manchester - Lantai 37", 12, Floor.FLOOR_37,
+                buildRoom("Manchester", "Meeting Room Manchester - Lantai 37", 12, Floor.FLOOR_37, null,
                         f.get("Projector"), f.get("Whiteboard"), f.get("AC"), f.get("Video Conference")),
 
                 // Floor 18
-                buildRoom("Amsterdam", "Meeting Room Amsterdam - Lantai 18", 10, Floor.FLOOR_18,
+                buildRoom("Amsterdam", "Meeting Room Amsterdam - Lantai 18", 10, Floor.FLOOR_18, null,
                         f.get("Projector"), f.get("Whiteboard"), f.get("AC"), f.get("Video Conference")),
-                buildRoom("Osaka", "Meeting Room Osaka - Lantai 18", 8, Floor.FLOOR_18,
+                buildRoom("Osaka", "Meeting Room Osaka - Lantai 18", 8, Floor.FLOOR_18, null,
                         f.get("Projector"), f.get("Whiteboard"), f.get("AC"))
         );
 
         int created = 0;
         for (Room room : roomsToSeed) {
-            if (!roomRepository.existsByNameIgnoreCase(room.getName())) {
+            Room existing = roomRepository.findByNameIgnoreCase(room.getName()).orElse(null);
+            if (existing == null) {
                 roomRepository.save(room);
                 created++;
+            } else if (existing.getJoinGroup() == null && room.getJoinGroup() != null) {
+                existing.setJoinGroup(room.getJoinGroup());
+                roomRepository.save(existing);
             }
         }
 
@@ -93,12 +99,20 @@ public class DataSeeder implements CommandLineRunner {
         }
     }
 
-    private Room buildRoom(String name, String description, int capacity, Floor floor, Facility... facilities) {
+    private Room buildRoom(
+            String name,
+            String description,
+            int capacity,
+            Floor floor,
+            String joinGroup,
+            Facility... facilities
+    ) {
         return Room.builder()
                 .name(name)
                 .description(description)
                 .capacity(capacity)
                 .floor(floor)
+                .joinGroup(joinGroup)
                 .isActive(true)
                 .facilities(new HashSet<>(Set.of(facilities)))
                 .build();
