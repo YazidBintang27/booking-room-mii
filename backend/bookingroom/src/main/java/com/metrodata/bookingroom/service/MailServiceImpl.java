@@ -1,17 +1,22 @@
 package com.metrodata.bookingroom.service;
 
+import com.metrodata.bookingroom.dto.response.BookingResponse;
+import com.metrodata.bookingroom.dto.response.RoomResponse;
 import com.metrodata.bookingroom.entity.Booking;
 import com.metrodata.bookingroom.entity.Room;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class MailServiceImpl implements MailService {
@@ -24,7 +29,13 @@ public class MailServiceImpl implements MailService {
     private String fromEmail;
 
     @Override
-    public void sendBookingConfirmation(Booking booking) {
+    @Async
+    public void sendBookingConfirmation(BookingResponse booking) {
+        String roomNames = booking.getRooms().stream()
+                .sorted(Comparator.comparing(RoomResponse::getName))
+                .map(room -> room.getName() + " (" + room.getFloorLabel() + ")")
+                .collect(Collectors.joining(", "));
+
         String subject = "[Konfirmasi] Booking Ruangan: " + booking.getTitle();
         String body = """
                 Halo %s,
@@ -42,13 +53,19 @@ public class MailServiceImpl implements MailService {
                 """.formatted(
                 booking.getBookedByName(),
                 booking.getTitle(),
-                formatRoomNames(booking),
+                roomNames,
                 booking.getStartTime().format(DATE_TIME_FORMATTER),
                 booking.getEndTime().format(DATE_TIME_FORMATTER),
                 booking.getStatus()
         );
 
-        sendMail(booking.getEmail(), subject, body);
+        try {
+            sendMail(booking.getEmail(), subject, body);
+            log.info("Sent booking confirmation email for booking id={} to {}", booking.getId(), booking.getEmail());
+        } catch (Exception ex) {
+            log.error("Failed to send booking confirmation email for booking id={} to {}: {}",
+                    booking.getId(), booking.getEmail(), ex.getMessage());
+        }
     }
 
     @Override
