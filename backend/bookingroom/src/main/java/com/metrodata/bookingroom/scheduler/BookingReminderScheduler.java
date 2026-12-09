@@ -17,7 +17,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BookingReminderScheduler {
 
-    private static final long REMINDER_MINUTES_BEFORE = 10;
+    private static final long REMINDER_HOURS_BEFORE = 1;
 
     private final BookingRepository bookingRepository;
     private final MailService mailService;
@@ -25,7 +25,7 @@ public class BookingReminderScheduler {
     @Scheduled(fixedRateString = "${app.reminder.check-interval-ms:60000}")
     public void sendUpcomingBookingReminders() {
         LocalDateTime now = LocalDateTime.now();
-        LocalDateTime threshold = now.plusMinutes(REMINDER_MINUTES_BEFORE);
+        LocalDateTime threshold = now.plusHours(REMINDER_HOURS_BEFORE);
 
         List<Booking> dueBookings = bookingRepository.findBookingsDueForReminder(
                 BookingStatus.CONFIRMED,
@@ -38,7 +38,7 @@ public class BookingReminderScheduler {
                 mailService.sendBookingReminder(booking);
                 booking.setReminderSent(true);
                 bookingRepository.save(booking);
-                log.info("Sent 10-minute reminder email for booking id={} to {}", booking.getId(), booking.getEmail());
+                log.info("Sent 1-hour reminder email for booking id={} to {}", booking.getId(), booking.getEmail());
             } catch (Exception ex) {
                 log.error("Failed to send reminder email for booking id={} to {}: {}",
                         booking.getId(), booking.getEmail(), ex.getMessage());

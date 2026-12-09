@@ -12,6 +12,7 @@ import com.metrodata.bookingroom.mapper.BookingMapper;
 import com.metrodata.bookingroom.repository.BookingRepository;
 import com.metrodata.bookingroom.repository.RoomRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -21,6 +22,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -29,6 +31,7 @@ public class BookingServiceImpl implements BookingService {
     private final BookingRepository bookingRepository;
     private final RoomRepository roomRepository;
     private final BookingMapper bookingMapper;
+    private final MailService mailService;
 
     @Override
     public List<BookingResponse> getAllBooking() {
@@ -61,6 +64,15 @@ public class BookingServiceImpl implements BookingService {
 
         Booking booking = bookingMapper.toEntity(request, rooms);
         Booking saved = bookingRepository.save(booking);
+
+        try {
+            mailService.sendBookingConfirmation(saved);
+            log.info("Sent booking confirmation email for booking id={} to {}", saved.getId(), saved.getEmail());
+        } catch (Exception ex) {
+            log.error("Failed to send booking confirmation email for booking id={} to {}: {}",
+                    saved.getId(), saved.getEmail(), ex.getMessage());
+        }
+
         return bookingMapper.toResponse(saved);
     }
 
