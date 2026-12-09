@@ -5,6 +5,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { isBookingInRoom } from '@/lib/date-utils'
+import { getFloorBadgeClass, getRoomColorTheme } from '@/lib/room-colors'
+import { cn } from '@/lib/utils'
 import type { Booking } from '@/types/booking'
 import type { Room } from '@/types/room'
 
@@ -26,6 +28,8 @@ export function RoomSummaryCards({
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {rooms.map((room) => {
+        const theme = getRoomColorTheme(room.id)
+
         const activeBooking = bookings.find(
           (b) =>
             b.status === 'CONFIRMED' &&
@@ -34,15 +38,32 @@ export function RoomSummaryCards({
         )
 
         return (
-          <Card key={room.id} className="flex flex-col justify-between">
+          <Card
+            key={room.id}
+            className={cn(
+              'flex flex-col justify-between border-l-4',
+              theme.borderLeft,
+            )}
+          >
             <CardHeader className="pb-2">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <CardTitle className="text-base">{room.name}</CardTitle>
-                  <p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-500">
-                    <Users className="h-3.5 w-3.5" />
-                    Kapasitas {room.capacity} orang • {room.floorLabel}
-                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+                    <span className="inline-flex items-center gap-1">
+                      <Users className="h-3.5 w-3.5" />
+                      {room.capacity} orang
+                    </span>
+                    <Badge
+                      variant="outline"
+                      className={cn(
+                        'text-[11px]',
+                        getFloorBadgeClass(room.floor),
+                      )}
+                    >
+                      {room.floorLabel}
+                    </Badge>
+                  </div>
                 </div>
 
                 {activeBooking ? (

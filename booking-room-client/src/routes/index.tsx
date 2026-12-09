@@ -12,6 +12,7 @@ import { BookingDetailModal } from '@/components/dashboard/booking-detail-modal'
 import { useRooms } from '@/hooks/use-rooms'
 import { useBookings } from '@/hooks/use-bookings'
 import type { Booking } from '@/types/booking'
+import { getFloorBadgeClass } from '@/lib/room-colors'
 
 const searchSchema = z.object({
   date: z.string().optional().default(dayjs().format('YYYY-MM-DD')),
@@ -84,7 +85,10 @@ function DashboardPage() {
             value={date}
             onChange={(e) => {
               if (e.target.value) {
-                navigate({ search: { date: e.target.value } })
+                navigate({
+                  search: { date: e.target.value },
+                  resetScroll: false,
+                })
               }
             }}
             className="w-44 bg-white"
@@ -126,7 +130,9 @@ function DashboardPage() {
             rooms={filteredRooms}
             bookings={bookings}
             selectedDate={date}
-            onChangeDate={(newDate) => navigate({ search: { date: newDate } })}
+            onChangeDate={(newDate) =>
+              navigate({ search: { date: newDate }, resetScroll: false })
+            }
             onSelectSlot={(roomId, slotDate) =>
               handleOpenCreateModal(roomId, slotDate)
             }

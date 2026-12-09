@@ -262,6 +262,11 @@ export function RoomFormModal({
                   type="button"
                   size="sm"
                   variant={isActiveValue ? 'default' : 'outline'}
+                  className={
+                    isActiveValue
+                      ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                      : ''
+                  }
                   onClick={() => setValue('isActive', true)}
                 >
                   Aktif

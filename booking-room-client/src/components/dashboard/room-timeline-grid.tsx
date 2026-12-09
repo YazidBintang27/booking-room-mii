@@ -9,6 +9,7 @@ import {
   isBookingInRoom,
   isBookingOnDate,
 } from '@/lib/date-utils'
+import { getFloorBadgeClass, getRoomColorTheme } from '@/lib/room-colors'
 import { cn } from '@/lib/utils'
 import type { Booking } from '@/types/booking'
 import type { Room } from '@/types/room'
@@ -85,9 +86,7 @@ export function RoomTimelineGrid({
                     key={day.dateStr}
                     className={cn(
                       'min-w-36.25 border-r px-3 py-2.5 text-center font-medium last:border-r-0',
-                      day.isToday
-                        ? 'bg-slate-900 text-white'
-                        : 'text-slate-700',
+                      day.isToday ? 'bg-blue-700 text-white' : 'text-slate-700',
                     )}
                   >
                     <div className="text-xs opacity-80">{day.dayName}</div>
@@ -108,93 +107,116 @@ export function RoomTimelineGrid({
                   </td>
                 </tr>
               ) : (
-                rooms.map((room) => (
-                  <tr key={room.id} className="group">
-                    <td className="sticky left-0 z-10 border-r bg-white px-4 py-3 align-top group-hover:bg-slate-50/50">
-                      <div className="font-semibold text-slate-900">
-                        {room.name}
-                      </div>
-                      <div className="mt-1 flex items-center gap-1.5">
-                        <Badge variant="secondary" className="text-[11px]">
-                          {room.floorLabel}
-                        </Badge>
-                        <span className="text-xs text-slate-400">
-                          {room.capacity} org
-                        </span>
-                      </div>
-                    </td>
+                rooms.map((room) => {
+                  // 1. Ambil tema warna untuk ruangan ini
+                  const theme = getRoomColorTheme(room.id)
 
-                    {weekDays.map((day) => {
-                      const cellBookings = bookings
-                        .filter(
-                          (b) =>
-                            isBookingInRoom(b, room.id) &&
-                            isBookingOnDate(b, day.dateStr),
-                        )
-                        .sort((a, b) =>
-                          dayjs(a.startTime).diff(dayjs(b.startTime)),
-                        )
+                  return (
+                    <tr key={room.id} className="group">
+                      {/* 2. Kolom kiri nama ruangan + garis aksen warna + badge lantai */}
+                      <td
+                        className={cn(
+                          'sticky left-0 z-10 border-r border-l-4 bg-white px-4 py-3 align-top group-hover:bg-slate-50/50',
+                          theme.borderLeft,
+                        )}
+                      >
+                        <div className="font-semibold text-slate-900">
+                          {room.name}
+                        </div>
+                        <div className="mt-1 flex items-center gap-1.5">
+                          <Badge
+                            variant="outline"
+                            className={cn(
+                              'text-[11px]',
+                              getFloorBadgeClass(room.floor),
+                            )}
+                          >
+                            {room.floorLabel}
+                          </Badge>
+                          <span className="text-xs text-slate-400">
+                            {room.capacity} org
+                          </span>
+                        </div>
+                      </td>
 
-                      return (
-                        <td
-                          key={day.dateStr}
-                          onClick={() => onSelectSlot(room.id, day.dateStr)}
-                          className={cn(
-                            'cursor-pointer border-r p-2 align-top transition-colors last:border-r-0 hover:bg-slate-100/70',
-                            day.isToday && 'bg-slate-50/60',
-                          )}
-                        >
-                          <div className="flex min-h-19 flex-col gap-1.5">
-                            {cellBookings.map((booking) => (
-                              <button
-                                key={booking.id}
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  onSelectBooking(booking)
-                                }}
-                                className={cn(
-                                  'w-full rounded-md border px-2 py-1.5 text-left text-white shadow-xs transition-colors',
-                                  booking.isJoin
-                                    ? 'border-indigo-700 bg-indigo-900 hover:bg-indigo-800'
-                                    : 'border-slate-700 bg-slate-800 hover:bg-slate-700',
-                                )}
-                              >
-                                <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-amber-300">
-                                  <span>
-                                    {formatTimeRange(
-                                      booking.startTime,
-                                      booking.endTime,
-                                    )}
-                                  </span>
-                                  {booking.isJoin && (
-                                    <Link2
-                                      className="h-3 w-3 shrink-0 text-indigo-300"
-                                      title="Ruangan Digabung"
-                                    />
+                      {weekDays.map((day) => {
+                        const cellBookings = bookings
+                          .filter(
+                            (b) =>
+                              isBookingInRoom(b, room.id) &&
+                              isBookingOnDate(b, day.dateStr),
+                          )
+                          .sort((a, b) =>
+                            dayjs(a.startTime).diff(dayjs(b.startTime)),
+                          )
+
+                        return (
+                          <td
+                            key={day.dateStr}
+                            onClick={() => onSelectSlot(room.id, day.dateStr)}
+                            className={cn(
+                              'cursor-pointer border-r p-2 align-top transition-colors last:border-r-0 hover:bg-slate-100/70',
+                              day.isToday && 'bg-slate-50/60',
+                            )}
+                          >
+                            <div className="flex min-h-19 flex-col gap-1.5">
+                              {cellBookings.map((booking) => (
+                                <button
+                                  key={booking.id}
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    onSelectBooking(booking)
+                                  }}
+                                  /* 3. Pill jadwal memakai warna lembut senada ruangan */
+                                  className={cn(
+                                    'w-full rounded-md border px-2 py-1.5 text-left shadow-2xs transition-colors',
+                                    theme.pillBg,
+                                    theme.pillBorder,
+                                    theme.pillText,
                                   )}
-                                </div>
-                                <div className="line-clamp-1 text-xs font-medium">
-                                  {booking.title}
-                                </div>
-                                <div className="line-clamp-1 text-[10px] text-slate-300">
-                                  {booking.bookedByName}
-                                </div>
-                              </button>
-                            ))}
+                                >
+                                  <div
+                                    className={cn(
+                                      'flex items-center justify-between gap-1 text-[11px] font-semibold',
+                                      theme.pillTime,
+                                    )}
+                                  >
+                                    <span>
+                                      {formatTimeRange(
+                                        booking.startTime,
+                                        booking.endTime,
+                                      )}
+                                    </span>
+                                    {booking.isJoin && (
+                                      <Link2
+                                        className="h-3 w-3 shrink-0"
+                                        title="Ruangan Digabung"
+                                      />
+                                    )}
+                                  </div>
+                                  <div className="line-clamp-1 text-xs font-semibold">
+                                    {booking.title}
+                                  </div>
+                                  <div className="line-clamp-1 text-[10px] opacity-75">
+                                    {booking.bookedByName}
+                                  </div>
+                                </button>
+                              ))}
 
-                            <div className="mt-auto flex items-center justify-center pt-1 opacity-0 transition-opacity group-hover:opacity-60 hover:opacity-100!">
-                              <span className="inline-flex items-center gap-0.5 text-[11px] text-slate-500">
-                                <Plus className="h-3 w-3" />
-                                Book
-                              </span>
+                              <div className="mt-auto flex items-center justify-center pt-1 opacity-0 transition-opacity group-hover:opacity-60 hover:opacity-100!">
+                                <span className="inline-flex items-center gap-0.5 text-[11px] text-slate-500">
+                                  <Plus className="h-3 w-3" />
+                                  Book
+                                </span>
+                              </div>
                             </div>
-                          </div>
-                        </td>
-                      )
-                    })}
-                  </tr>
-                ))
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  )
+                })
               )}
             </tbody>
           </table>

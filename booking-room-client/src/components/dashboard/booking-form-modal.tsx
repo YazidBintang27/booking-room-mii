@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { checkBookingOverlap, formatTimeRange } from '@/lib/date-utils'
+import { getRoomColorTheme } from '@/lib/room-colors'
 import { cn } from '@/lib/utils'
 import { useCreateBooking, useUpdateBooking } from '@/hooks/use-bookings'
 import type { Booking } from '@/types/booking'
@@ -27,9 +28,15 @@ const bookingFormSchema = z
     date: z.string().min(1, 'Tanggal wajib diisi'),
     startHour: z.string().min(1, 'Jam mulai wajib diisi'),
     endHour: z.string().min(1, 'Jam selesai wajib diisi'),
-    title: z.string().min(2, 'Judul kegiatan minimal 2 karakter').max(150),
-    bookedByName: z.string().min(2, 'Nama pemesan wajib diisi').max(100),
-    email: z.string().email('Format email tidak valid'),
+    title: z
+      .string()
+      .min(2, 'Judul kegiatan minimal 2 karakter')
+      .max(60, 'Judul maksimal 60 karakter'),
+    bookedByName: z
+      .string()
+      .min(2, 'Nama pemesan wajib diisi')
+      .max(40, 'Nama maksimal 40 karakter'),
+    email: z.email('Format email tidak valid'),
   })
   .refine((data) => data.endHour > data.startHour, {
     message: 'Jam selesai harus lebih akhir dari jam mulai',
@@ -110,10 +117,25 @@ export function BookingFormModal({
     }
   }, [open, editingBooking, defaultRoomId, defaultDate, rooms, reset])
 
-  const watchedRoomIds = watch('roomIds')
+  // Deklarasi watch wajib di atas sebelum dipakai oleh selectedRooms & isRoomSelectable
+  const watchedRoomIds = watch('roomIds') ?? []
   const watchedDate = watch('date')
   const watchedStart = watch('startHour')
   const watchedEnd = watch('endHour')
+  const watchedTitle = watch('title') ?? ''
+  const watchedBookedBy = watch('bookedByName') ?? ''
+
+  // Ambil objek ruangan yang sedang dipilih saat ini
+  const selectedRooms = rooms.filter((r) => watchedRoomIds.includes(r.id))
+  const firstSelectedRoom = selectedRooms[0]
+
+  // Tentukan apakah sebuah ruangan boleh diklik berdasarkan aturan joinGroup
+  const isRoomSelectable = (room: Room): boolean => {
+    if (!firstSelectedRoom) return true
+    if (watchedRoomIds.includes(room.id)) return true
+    if (!firstSelectedRoom.joinGroup) return false
+    return room.joinGroup === firstSelectedRoom.joinGroup
+  }
 
   const toggleRoomSelection = (roomId: number) => {
     const exists = watchedRoomIds.includes(roomId)
@@ -175,41 +197,67 @@ export function BookingFormModal({
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {/* Multi-Pilih Ruangan */}
+          {/* Multi-Pilih Ruangan dengan Validasi joinGroup & Warna Ruangan */}
           <div className="space-y-1.5">
-            <Label>
-              Pilih Ruangan{' '}
-              <span className="text-xs font-normal text-slate-500">
-                (bisa pilih lebih dari 1 untuk digabung)
-              </span>
-            </Label>
+            <div className="flex items-center justify-between">
+              <Label>Pilih Ruangan</Label>
+              {firstSelectedRoom?.joinGroup && (
+                <span className="text-xs font-medium text-indigo-600">
+                  Dapat digabung ({firstSelectedRoom.joinGroup})
+                </span>
+              )}
+            </div>
+
             <div className="grid grid-cols-2 gap-2">
               {rooms.map((room) => {
                 const isSelected = watchedRoomIds.includes(room.id)
+                const selectable = isRoomSelectable(room)
+                const theme = getRoomColorTheme(room.id)
+                const isJoinablePartner =
+                  !isSelected &&
+                  selectable &&
+                  Boolean(firstSelectedRoom?.joinGroup)
+
                 return (
                   <button
                     key={room.id}
                     type="button"
+                    disabled={!selectable}
                     onClick={() => toggleRoomSelection(room.id)}
                     className={cn(
-                      'flex items-center justify-between rounded-md border px-3 py-2 text-left text-xs transition-colors',
+                      'flex items-center justify-between rounded-md border border-l-4 px-3 py-2 text-left text-xs transition-all',
+                      theme.borderLeft,
                       isSelected
-                        ? 'border-slate-900 bg-slate-900 text-white'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+                        ? cn(
+                            theme.pillBg,
+                            theme.pillBorder,
+                            theme.pillText,
+                            'ring-1 ring-slate-400/50 shadow-2xs',
+                          )
+                        : selectable
+                          ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                          : 'cursor-not-allowed border-slate-100 bg-slate-50/70 text-slate-400 opacity-45',
                     )}
                   >
-                    <div>
-                      <div className="font-semibold">{room.name}</div>
-                      <div
-                        className={cn(
-                          'text-[11px]',
-                          isSelected ? 'text-slate-300' : 'text-slate-400',
+                    <div className="min-w-0 pr-2">
+                      <div className="flex items-center gap-1.5 font-semibold">
+                        <span className="truncate">{room.name}</span>
+                        {isJoinablePartner && (
+                          <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
+                            Gabung
+                          </span>
                         )}
-                      >
+                      </div>
+                      <div className="mt-0.5 text-[11px] opacity-75">
                         {room.floorLabel} • {room.capacity} org
                       </div>
                     </div>
-                    {isSelected && <Check className="h-4 w-4 shrink-0" />}
+
+                    {isSelected && (
+                      <Check
+                        className={cn('h-4 w-4 shrink-0', theme.pillTime)}
+                      />
+                    )}
                   </button>
                 )
               })}
@@ -272,7 +320,19 @@ export function BookingFormModal({
 
           {/* Judul Kegiatan */}
           <div className="space-y-1.5">
-            <Label htmlFor="event-title">Nama Kegiatan / Meeting</Label>
+            <div className="flex items-center justify-between">
+              <Label htmlFor="event-title">Nama Kegiatan / Meeting</Label>
+              <span
+                className={cn(
+                  'text-xs',
+                  watchedTitle.length > 60
+                    ? 'font-semibold text-red-500'
+                    : 'text-slate-400',
+                )}
+              >
+                {watchedTitle.length}/60
+              </span>
+            </div>
             <Input
               id="event-title"
               placeholder="Contoh: Sprint Planning / Training Batch 4"
@@ -286,7 +346,19 @@ export function BookingFormModal({
           {/* Pemesan & Email */}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="booked-by">Nama Pemesan / PIC</Label>
+              <div className="flex items-center justify-between">
+                <Label htmlFor="booked-by">Nama Pemesan / PIC</Label>
+                <span
+                  className={cn(
+                    'text-xs',
+                    watchedBookedBy.length > 40
+                      ? 'font-semibold text-red-500'
+                      : 'text-slate-400',
+                  )}
+                >
+                  {watchedBookedBy.length}/40
+                </span>
+              </div>
               <Input
                 id="booked-by"
                 placeholder="Contoh: Budi Santoso"

@@ -54,7 +54,7 @@ export function BookingDetailModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
-        <DialogHeader>
+        <DialogHeader className="min-w-0">
           <div className="flex items-center gap-2">
             <Badge className="bg-emerald-600">{booking.status}</Badge>
             {booking.isJoin && (
@@ -62,7 +62,9 @@ export function BookingDetailModal({
             )}
             <span className="text-xs text-slate-500">ID #{booking.id}</span>
           </div>
-          <DialogTitle className="pt-1 text-lg">{booking.title}</DialogTitle>
+          <DialogTitle className="pt-1 text-lg break-all">
+            {booking.title}
+          </DialogTitle>
           <DialogDescription>
             Detail informasi pemesanan ruangan
           </DialogDescription>
@@ -99,9 +101,9 @@ export function BookingDetailModal({
 
           <div className="flex items-center gap-3">
             <User className="h-4 w-4 text-slate-500" />
-            <div>
+            <div className="min-w-0 flex-1">
               <p className="text-xs text-slate-500">Pemesan / PIC</p>
-              <p className="font-medium text-slate-900">
+              <p className="font-medium text-slate-900 wrap-break-word">
                 {booking.bookedByName}
               </p>
             </div>
