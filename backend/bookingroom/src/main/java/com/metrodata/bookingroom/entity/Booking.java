@@ -45,6 +45,10 @@ public class Booking extends BaseEntity {
     private Boolean isJoin = false;
 
     @Builder.Default
+    @Column(name = "reminder_sent", nullable = false, columnDefinition = "boolean default false")
+    private Boolean reminderSent = false;
+
+    @Builder.Default
     @ManyToMany
     @JoinTable(
             name = "tb_booking_rooms",

@@ -1,0 +1,7 @@
+package com.metrodata.bookingroom.service;
+
+import com.metrodata.bookingroom.entity.Booking;
+
+public interface MailService {
+    void sendBookingReminder(Booking booking);
+}

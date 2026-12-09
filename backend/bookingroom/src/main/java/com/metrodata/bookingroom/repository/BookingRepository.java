@@ -9,9 +9,24 @@ import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.List;
 
 @Repository
 public interface BookingRepository extends JpaRepository<Booking, Long> {
+
+    @Query("""
+            SELECT DISTINCT b FROM Booking b
+            JOIN FETCH b.rooms
+            WHERE b.status = :status
+              AND b.reminderSent = false
+              AND b.startTime > :now
+              AND b.startTime <= :reminderThreshold
+            """)
+    List<Booking> findBookingsDueForReminder(
+            @Param("status") BookingStatus status,
+            @Param("now") LocalDateTime now,
+            @Param("reminderThreshold") LocalDateTime reminderThreshold
+    );
 
     @Query("""
             SELECT COUNT(b) > 0 FROM Booking b

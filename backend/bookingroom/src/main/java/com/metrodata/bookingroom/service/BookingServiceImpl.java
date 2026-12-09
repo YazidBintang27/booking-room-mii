@@ -86,6 +86,8 @@ public class BookingServiceImpl implements BookingService {
             throw new ConflictException("One or more selected rooms are already booked for the requested time slot");
         }
 
+        boolean startTimeChanged = !booking.getStartTime().equals(request.getStartTime());
+
         booking.setTitle(request.getTitle());
         booking.setBookedByName(request.getBookedByName());
         booking.setEmail(request.getEmail());
@@ -93,6 +95,9 @@ public class BookingServiceImpl implements BookingService {
         booking.setEndTime(request.getEndTime());
         booking.setRooms(rooms);
         booking.setIsJoin(rooms.size() > 1);
+        if (startTimeChanged) {
+            booking.setReminderSent(false);
+        }
 
         Booking updated = bookingRepository.save(booking);
         return bookingMapper.toResponse(updated);
