@@ -8,6 +8,7 @@ services:
       - .env
     environment:
       DB_HOST: postgres
+      JAVA_TOOL_OPTIONS: "-Duser.timezone=Asia/Jakarta"
     depends_on:
       postgres:
         condition: service_healthy
