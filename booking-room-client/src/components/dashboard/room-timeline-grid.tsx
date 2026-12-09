@@ -1,11 +1,17 @@
 import dayjs from 'dayjs'
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react'
-import { Button } from '../ui/button'
-import { Badge } from '../ui/badge'
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
-import { formatTimeRange, getWeekDays, isBookingOnDate } from '@/lib/date-utils'
+import { ChevronLeft, ChevronRight, Link2, Plus } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import {
+  formatTimeRange,
+  getWeekDays,
+  isBookingInRoom,
+  isBookingOnDate,
+} from '@/lib/date-utils'
 import { cn } from '@/lib/utils'
-import type { Booking, Room } from '@/types/booking'
+import type { Booking } from '@/types/booking'
+import type { Room } from '@/types/room'
 
 interface RoomTimelineGridProps {
   rooms: Room[]
@@ -104,14 +110,13 @@ export function RoomTimelineGrid({
               ) : (
                 rooms.map((room) => (
                   <tr key={room.id} className="group">
-                    {/* Kolom Nama Ruangan (Sticky kiri) */}
                     <td className="sticky left-0 z-10 border-r bg-white px-4 py-3 align-top group-hover:bg-slate-50/50">
                       <div className="font-semibold text-slate-900">
                         {room.name}
                       </div>
                       <div className="mt-1 flex items-center gap-1.5">
                         <Badge variant="secondary" className="text-[11px]">
-                          {room.floorOrLocation}
+                          {room.floorLabel}
                         </Badge>
                         <span className="text-xs text-slate-400">
                           {room.capacity} org
@@ -119,12 +124,11 @@ export function RoomTimelineGrid({
                       </div>
                     </td>
 
-                    {/* 7 Kolom Hari */}
                     {weekDays.map((day) => {
                       const cellBookings = bookings
                         .filter(
                           (b) =>
-                            b.roomId === room.id &&
+                            isBookingInRoom(b, room.id) &&
                             isBookingOnDate(b, day.dateStr),
                         )
                         .sort((a, b) =>
@@ -149,16 +153,29 @@ export function RoomTimelineGrid({
                                   e.stopPropagation()
                                   onSelectBooking(booking)
                                 }}
-                                className="w-full rounded-md border border-slate-700 bg-slate-800 px-2 py-1.5 text-left text-white shadow-xs transition-colors hover:bg-slate-700"
+                                className={cn(
+                                  'w-full rounded-md border px-2 py-1.5 text-left text-white shadow-xs transition-colors',
+                                  booking.isJoin
+                                    ? 'border-indigo-700 bg-indigo-900 hover:bg-indigo-800'
+                                    : 'border-slate-700 bg-slate-800 hover:bg-slate-700',
+                                )}
                               >
-                                <div className="text-[11px] font-semibold text-amber-300">
-                                  {formatTimeRange(
-                                    booking.startTime,
-                                    booking.endTime,
+                                <div className="flex items-center justify-between gap-1 text-[11px] font-semibold text-amber-300">
+                                  <span>
+                                    {formatTimeRange(
+                                      booking.startTime,
+                                      booking.endTime,
+                                    )}
+                                  </span>
+                                  {booking.isJoin && (
+                                    <Link2
+                                      className="h-3 w-3 shrink-0 text-indigo-300"
+                                      title="Ruangan Digabung"
+                                    />
                                   )}
                                 </div>
                                 <div className="line-clamp-1 text-xs font-medium">
-                                  {booking.eventTitle}
+                                  {booking.title}
                                 </div>
                                 <div className="line-clamp-1 text-[10px] text-slate-300">
                                   {booking.bookedByName}
@@ -166,7 +183,6 @@ export function RoomTimelineGrid({
                               </button>
                             ))}
 
-                            {/* Indikator subtle tambah booking saat hover */}
                             <div className="mt-auto flex items-center justify-center pt-1 opacity-0 transition-opacity group-hover:opacity-60 hover:opacity-100!">
                               <span className="inline-flex items-center gap-0.5 text-[11px] text-slate-500">
                                 <Plus className="h-3 w-3" />

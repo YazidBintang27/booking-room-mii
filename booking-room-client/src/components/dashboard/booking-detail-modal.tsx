@@ -1,5 +1,13 @@
 import dayjs from 'dayjs'
-import { Building2, Calendar, Clock, Pencil, Trash2, User } from 'lucide-react'
+import {
+  Building2,
+  Calendar,
+  Clock,
+  Mail,
+  Pencil,
+  Trash2,
+  User,
+} from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -31,9 +39,11 @@ export function BookingDetailModal({
 
   if (!booking) return null
 
+  const roomNames = booking.rooms.map((r) => r.name).join(' + ')
+
   const handleCancel = async () => {
     const confirmed = window.confirm(
-      `Batalkan booking "${booking.eventTitle}" di ruangan ${booking.roomName}?`,
+      `Batalkan booking "${booking.title}" di ruangan ${roomNames}?`,
     )
     if (!confirmed) return
 
@@ -47,11 +57,12 @@ export function BookingDetailModal({
         <DialogHeader>
           <div className="flex items-center gap-2">
             <Badge className="bg-emerald-600">{booking.status}</Badge>
+            {booking.isJoin && (
+              <Badge variant="secondary">Ruangan Digabung</Badge>
+            )}
             <span className="text-xs text-slate-500">ID #{booking.id}</span>
           </div>
-          <DialogTitle className="pt-1 text-lg">
-            {booking.eventTitle}
-          </DialogTitle>
+          <DialogTitle className="pt-1 text-lg">{booking.title}</DialogTitle>
           <DialogDescription>
             Detail informasi pemesanan ruangan
           </DialogDescription>
@@ -62,7 +73,7 @@ export function BookingDetailModal({
             <Building2 className="h-4 w-4 text-slate-500" />
             <div>
               <p className="text-xs text-slate-500">Ruangan</p>
-              <p className="font-medium text-slate-900">{booking.roomName}</p>
+              <p className="font-medium text-slate-900">{roomNames}</p>
             </div>
           </div>
 
@@ -89,10 +100,18 @@ export function BookingDetailModal({
           <div className="flex items-center gap-3">
             <User className="h-4 w-4 text-slate-500" />
             <div>
-              <p className="text-xs text-slate-500">Pemesan & Divisi</p>
+              <p className="text-xs text-slate-500">Pemesan / PIC</p>
               <p className="font-medium text-slate-900">
-                {booking.bookedByName} ({booking.divisionOrContact})
+                {booking.bookedByName}
               </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3">
+            <Mail className="h-4 w-4 text-slate-500" />
+            <div>
+              <p className="text-xs text-slate-500">Email</p>
+              <p className="font-medium text-slate-900">{booking.email}</p>
             </div>
           </div>
         </div>

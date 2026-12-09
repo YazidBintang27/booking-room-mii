@@ -3,7 +3,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import dayjs from 'dayjs'
-import { AlertCircle } from 'lucide-react'
+import { AlertCircle, Check } from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -15,26 +15,21 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
 import { checkBookingOverlap, formatTimeRange } from '@/lib/date-utils'
+import { cn } from '@/lib/utils'
 import { useCreateBooking, useUpdateBooking } from '@/hooks/use-bookings'
-import type { Booking, Room } from '@/types/booking'
+import type { Booking } from '@/types/booking'
+import type { Room } from '@/types/room'
 
 const bookingFormSchema = z
   .object({
-    roomId: z.coerce.number().min(1, 'Pilih ruangan terlebih dahulu'),
+    roomIds: z.array(z.number()).min(1, 'Pilih minimal 1 ruangan'),
     date: z.string().min(1, 'Tanggal wajib diisi'),
     startHour: z.string().min(1, 'Jam mulai wajib diisi'),
     endHour: z.string().min(1, 'Jam selesai wajib diisi'),
-    eventTitle: z.string().min(2, 'Judul kegiatan minimal 2 karakter'),
-    bookedByName: z.string().min(2, 'Nama pemesan wajib diisi'),
-    divisionOrContact: z.string().min(2, 'Divisi atau kontak wajib diisi'),
+    title: z.string().min(2, 'Judul kegiatan minimal 2 karakter').max(150),
+    bookedByName: z.string().min(2, 'Nama pemesan wajib diisi').max(100),
+    email: z.string().email('Format email tidak valid'),
   })
   .refine((data) => data.endHour > data.startHour, {
     message: 'Jam selesai harus lebih akhir dari jam mulai',
@@ -75,13 +70,13 @@ export function BookingFormModal({
   } = useForm<BookingFormValues>({
     resolver: zodResolver(bookingFormSchema),
     defaultValues: {
-      roomId: defaultRoomId ?? rooms[0]?.id ?? 0,
+      roomIds: defaultRoomId ? [defaultRoomId] : [],
       date: defaultDate ?? dayjs().format('YYYY-MM-DD'),
       startHour: '09:00',
       endHour: '12:00',
-      eventTitle: '',
+      title: '',
       bookedByName: '',
-      divisionOrContact: '',
+      email: '',
     },
   })
 
@@ -90,42 +85,53 @@ export function BookingFormModal({
 
     if (editingBooking) {
       reset({
-        roomId: editingBooking.roomId,
+        roomIds: editingBooking.rooms.map((r) => r.id),
         date: dayjs(editingBooking.startTime).format('YYYY-MM-DD'),
         startHour: dayjs(editingBooking.startTime).format('HH:mm'),
         endHour: dayjs(editingBooking.endTime).format('HH:mm'),
-        eventTitle: editingBooking.eventTitle,
+        title: editingBooking.title,
         bookedByName: editingBooking.bookedByName,
-        divisionOrContact: editingBooking.divisionOrContact,
+        email: editingBooking.email,
       })
     } else {
       reset({
-        roomId: defaultRoomId ?? rooms[0]?.id ?? 0,
+        roomIds: defaultRoomId
+          ? [defaultRoomId]
+          : rooms[0]
+            ? [rooms[0].id]
+            : [],
         date: defaultDate ?? dayjs().format('YYYY-MM-DD'),
         startHour: '09:00',
         endHour: '12:00',
-        eventTitle: '',
+        title: '',
         bookedByName: '',
-        divisionOrContact: '',
+        email: '',
       })
     }
   }, [open, editingBooking, defaultRoomId, defaultDate, rooms, reset])
 
-  const watchedRoomId = Number(watch('roomId'))
+  const watchedRoomIds = watch('roomIds')
   const watchedDate = watch('date')
   const watchedStart = watch('startHour')
   const watchedEnd = watch('endHour')
 
-  // Live check bentrok jadwal saat user memilih jam
+  const toggleRoomSelection = (roomId: number) => {
+    const exists = watchedRoomIds.includes(roomId)
+    const next = exists
+      ? watchedRoomIds.filter((id) => id !== roomId)
+      : [...watchedRoomIds, roomId]
+    setValue('roomIds', next, { shouldValidate: true })
+  }
+
   const overlappingBooking =
-    watchedRoomId &&
+    watchedRoomIds.length > 0 &&
     watchedDate &&
     watchedStart &&
     watchedEnd &&
     watchedEnd > watchedStart
       ? checkBookingOverlap(
           {
-            roomId: watchedRoomId,
+            roomIds: watchedRoomIds,
             startTime: `${watchedDate}T${watchedStart}:00`,
             endTime: `${watchedDate}T${watchedEnd}:00`,
             excludeBookingId: editingBooking?.id,
@@ -136,12 +142,12 @@ export function BookingFormModal({
 
   const onSubmit = async (values: BookingFormValues) => {
     const payload = {
-      roomId: values.roomId,
+      title: values.title,
       bookedByName: values.bookedByName,
-      divisionOrContact: values.divisionOrContact,
-      eventTitle: values.eventTitle,
+      email: values.email,
       startTime: `${values.date}T${values.startHour}:00`,
       endTime: `${values.date}T${values.endHour}:00`,
+      roomIds: values.roomIds,
     }
 
     if (editingBooking) {
@@ -154,7 +160,6 @@ export function BookingFormModal({
   }
 
   const isPending = createBooking.isPending || updateBooking.isPending
-  const selectedRoomObj = rooms.find((r) => r.id === watchedRoomId)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -164,36 +169,53 @@ export function BookingFormModal({
             {editingBooking ? 'Edit Jadwal Booking' : 'Buat Booking Ruangan'}
           </DialogTitle>
           <DialogDescription>
-            Isi detail pemesanan ruangan. Untuk sesi berbeda di hari yang sama,
-            buat jadwal terpisah.
+            Pilih satu atau beberapa ruangan (jika digabung), lalu tentukan
+            tanggal dan jam sesi.
           </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {/* Pilihan Ruangan */}
+          {/* Multi-Pilih Ruangan */}
           <div className="space-y-1.5">
-            <Label>Ruangan</Label>
-            <Select
-              value={watchedRoomId ? String(watchedRoomId) : ''}
-              onValueChange={(val) => setValue('roomId', Number(val))}
-            >
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Pilih ruangan">
-                  {selectedRoomObj
-                    ? `${selectedRoomObj.name} (${selectedRoomObj.floorOrLocation} • ${selectedRoomObj.capacity} org)`
-                    : 'Pilih ruangan'}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {rooms.map((room) => (
-                  <SelectItem key={room.id} value={String(room.id)}>
-                    {room.name} ({room.floorOrLocation} • {room.capacity} org)
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            {errors.roomId && (
-              <p className="text-xs text-red-500">{errors.roomId.message}</p>
+            <Label>
+              Pilih Ruangan{' '}
+              <span className="text-xs font-normal text-slate-500">
+                (bisa pilih lebih dari 1 untuk digabung)
+              </span>
+            </Label>
+            <div className="grid grid-cols-2 gap-2">
+              {rooms.map((room) => {
+                const isSelected = watchedRoomIds.includes(room.id)
+                return (
+                  <button
+                    key={room.id}
+                    type="button"
+                    onClick={() => toggleRoomSelection(room.id)}
+                    className={cn(
+                      'flex items-center justify-between rounded-md border px-3 py-2 text-left text-xs transition-colors',
+                      isSelected
+                        ? 'border-slate-900 bg-slate-900 text-white'
+                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
+                    )}
+                  >
+                    <div>
+                      <div className="font-semibold">{room.name}</div>
+                      <div
+                        className={cn(
+                          'text-[11px]',
+                          isSelected ? 'text-slate-300' : 'text-slate-400',
+                        )}
+                      >
+                        {room.floorLabel} • {room.capacity} org
+                      </div>
+                    </div>
+                    {isSelected && <Check className="h-4 w-4 shrink-0" />}
+                  </button>
+                )
+              })}
+            </div>
+            {errors.roomIds && (
+              <p className="text-xs text-red-500">{errors.roomIds.message}</p>
             )}
           </div>
 
@@ -230,15 +252,14 @@ export function BookingFormModal({
             </div>
           </div>
 
-          {/* Peringatan Real-Time Jika Bentrok */}
           {overlappingBooking && (
             <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
               <div>
                 <p className="font-semibold">Jadwal bentrok terdeteksi!</p>
                 <p>
-                  Ruangan ini sudah dibooking untuk{' '}
-                  <strong>{overlappingBooking.eventTitle}</strong> (
+                  Ruangan tersebut sudah dibooking untuk{' '}
+                  <strong>{overlappingBooking.title}</strong> (
                   {formatTimeRange(
                     overlappingBooking.startTime,
                     overlappingBooking.endTime,
@@ -255,16 +276,14 @@ export function BookingFormModal({
             <Input
               id="event-title"
               placeholder="Contoh: Sprint Planning / Training Batch 4"
-              {...register('eventTitle')}
+              {...register('title')}
             />
-            {errors.eventTitle && (
-              <p className="text-xs text-red-500">
-                {errors.eventTitle.message}
-              </p>
+            {errors.title && (
+              <p className="text-xs text-red-500">{errors.title.message}</p>
             )}
           </div>
 
-          {/* Pemesan & Divisi/Kontak */}
+          {/* Pemesan & Email */}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="booked-by">Nama Pemesan / PIC</Label>
@@ -281,16 +300,15 @@ export function BookingFormModal({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="division-contact">Divisi / No. Kontak</Label>
+              <Label htmlFor="booked-email">Email Pemesan</Label>
               <Input
-                id="division-contact"
-                placeholder="Contoh: IT App / 0812xxx"
-                {...register('divisionOrContact')}
+                id="booked-email"
+                type="email"
+                placeholder="budi@metrodata.co.id"
+                {...register('email')}
               />
-              {errors.divisionOrContact && (
-                <p className="text-xs text-red-500">
-                  {errors.divisionOrContact.message}
-                </p>
+              {errors.email && (
+                <p className="text-xs text-red-500">{errors.email.message}</p>
               )}
             </div>
           </div>

@@ -29,28 +29,23 @@ function DashboardPage() {
   const { data: allRooms = [], isLoading: isLoadingRooms } = useRooms()
   const { data: bookings = [], isLoading: isLoadingBookings } = useBookings()
 
-  const [locationFilter, setLocationFilter] = useState<string>('ALL')
+  const [floorFilter, setFloorFilter] = useState<string>('ALL')
 
-  // State Modal Form (Create / Edit)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [presetRoomId, setPresetRoomId] = useState<number | undefined>()
   const [presetDate, setPresetDate] = useState<string | undefined>()
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null)
 
-  // State Modal Detail
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
 
-  // Hanya tampilkan ruangan yang statusnya aktif
   const activeRooms = allRooms.filter((r) => r.isActive)
-  const locations = [
-    'ALL',
-    ...new Set(activeRooms.map((r) => r.floorOrLocation)),
-  ]
+  const floorLabels = ['ALL', ...new Set(activeRooms.map((r) => r.floorLabel))]
+
   const filteredRooms =
-    locationFilter === 'ALL'
+    floorFilter === 'ALL'
       ? activeRooms
-      : activeRooms.filter((r) => r.floorOrLocation === locationFilter)
+      : activeRooms.filter((r) => r.floorLabel === floorFilter)
 
   const handleOpenCreateModal = (roomId?: number, targetDate?: string) => {
     setEditingBooking(null)
@@ -66,7 +61,7 @@ function DashboardPage() {
 
   const handleOpenEditFromDetail = (booking: Booking) => {
     setEditingBooking(booking)
-    setPresetRoomId(booking.roomId)
+    setPresetRoomId(booking.rooms[0]?.id)
     setPresetDate(dayjs(booking.startTime).format('YYYY-MM-DD'))
     setIsFormOpen(true)
   }
@@ -75,7 +70,6 @@ function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header & Aksi Utama */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Jadwal Ruangan</h1>
@@ -102,16 +96,16 @@ function DashboardPage() {
         </div>
       </div>
 
-      {/* Filter Lokasi */}
+      {/* Filter Lantai */}
       <div className="flex flex-wrap items-center gap-2">
-        {locations.map((loc) => (
+        {floorLabels.map((label) => (
           <Button
-            key={loc}
+            key={label}
             size="sm"
-            variant={locationFilter === loc ? 'default' : 'outline'}
-            onClick={() => setLocationFilter(loc)}
+            variant={floorFilter === label ? 'default' : 'outline'}
+            onClick={() => setFloorFilter(label)}
           >
-            {loc === 'ALL' ? 'Semua Lokasi' : loc}
+            {label === 'ALL' ? 'Semua Lantai' : label}
           </Button>
         ))}
       </div>
@@ -122,14 +116,12 @@ function DashboardPage() {
         </div>
       ) : (
         <>
-          {/* Kartu Ringkasan & Status Real-Time */}
           <RoomSummaryCards
             rooms={filteredRooms}
             bookings={bookings}
             onQuickBook={(roomId) => handleOpenCreateModal(roomId, date)}
           />
 
-          {/* Kalender Timeline Mingguan */}
           <RoomTimelineGrid
             rooms={filteredRooms}
             bookings={bookings}
@@ -143,7 +135,6 @@ function DashboardPage() {
         </>
       )}
 
-      {/* Modal Form Create / Edit Booking */}
       <BookingFormModal
         open={isFormOpen}
         onOpenChange={setIsFormOpen}
@@ -154,7 +145,6 @@ function DashboardPage() {
         editingBooking={editingBooking}
       />
 
-      {/* Modal Detail & Batalkan Booking */}
       <BookingDetailModal
         booking={selectedBooking}
         open={isDetailOpen}

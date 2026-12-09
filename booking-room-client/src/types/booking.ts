@@ -1,50 +1,26 @@
-export interface Facility {
-  id: number
-  name: string
-}
+import type { Room } from './room'
 
-export interface Room {
-  id: number
-  name: string
-  floorOrLocation: string
-  capacity: number
-  isActive: boolean
-  facilities: Facility[]
-}
-
-export type BookingStatus = 'CONFIRMED' | 'CANCELLED'
+export type BookingStatus = 'AVAILABLE' | 'CONFIRMED' | 'CANCELLED'
 
 export interface Booking {
   id: number
-  roomId: number
-  roomName?: string
+  title: string
   bookedByName: string
-  divisionOrContact: string
-  eventTitle: string
-  startTime: string // ISO string: "2026-12-08T09:00:00"
-  endTime: string // ISO string: "2026-12-08T11:00:00"
+  email: string
+  startTime: string // LocalDateTime ISO: "2026-12-09T09:00:00"
+  endTime: string
   status: BookingStatus
+  isJoin: boolean
+  rooms: Room[]
+  createdAt?: string
+  updatedAt?: string
 }
 
-export interface CreateBookingPayload {
-  roomId: number
+export interface BookingRequest {
+  title: string
   bookedByName: string
-  divisionOrContact: string
-  eventTitle: string
+  email: string
   startTime: string
   endTime: string
-}
-
-export interface CreateRoomPayload {
-  name: string
-  floorOrLocation: string
-  capacity: number
-  isActive: boolean
-  facilityNames: string[]
-}
-
-export type UpdateRoomPayload = Partial<CreateRoomPayload>
-
-export type UpdateBookingPayload = Partial<CreateBookingPayload> & {
-  status?: BookingStatus
+  roomIds: number[]
 }

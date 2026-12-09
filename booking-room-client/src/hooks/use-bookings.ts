@@ -1,10 +1,7 @@
-import { bookingService } from '@/services/booking.service'
-import type {
-  CreateBookingPayload,
-  UpdateBookingPayload,
-} from '@/types/booking'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { bookingService } from '@/services/booking.service'
+import type { BookingRequest } from '@/types/booking'
 
 export const BOOKING_KEYS = {
   all: ['bookings'] as const,
@@ -21,7 +18,7 @@ export function useCreateBooking() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (payload: CreateBookingPayload) =>
+    mutationFn: (payload: BookingRequest) =>
       bookingService.createBooking(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: BOOKING_KEYS.all })
@@ -37,13 +34,8 @@ export function useUpdateBooking() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({
-      id,
-      payload,
-    }: {
-      id: number
-      payload: UpdateBookingPayload
-    }) => bookingService.updateBooking(id, payload),
+    mutationFn: ({ id, payload }: { id: number; payload: BookingRequest }) =>
+      bookingService.updateBooking(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: BOOKING_KEYS.all })
       toast.success('Jadwal booking berhasil diperbarui')

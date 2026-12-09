@@ -14,7 +14,7 @@ import {
 } from '@/components/ui/table'
 import { RoomFormModal } from '@/components/rooms/room-form-modal'
 import { useDeleteRoom, useRooms, useUpdateRoom } from '@/hooks/use-rooms'
-import type { Room } from '@/types/booking'
+import type { Room } from '@/types/room'
 
 export const Route = createFileRoute('/rooms')({
   component: RoomsPage,
@@ -27,14 +27,14 @@ function RoomsPage() {
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingRoom, setEditingRoom] = useState<Room | null>(null)
-  const [locationFilter, setLocationFilter] = useState<string>('ALL')
+  const [floorFilter, setFloorFilter] = useState<string>('ALL')
 
-  const locations = ['ALL', ...new Set(rooms.map((r) => r.floorOrLocation))]
+  const floors = ['ALL', ...new Set(rooms.map((r) => r.floorLabel))]
 
   const filteredRooms =
-    locationFilter === 'ALL'
+    floorFilter === 'ALL'
       ? rooms
-      : rooms.filter((r) => r.floorOrLocation === locationFilter)
+      : rooms.filter((r) => r.floorLabel === floorFilter)
 
   const handleOpenCreate = () => {
     setEditingRoom(null)
@@ -49,7 +49,15 @@ function RoomsPage() {
   const handleToggleActive = (room: Room) => {
     updateRoom.mutate({
       id: room.id,
-      payload: { isActive: !room.isActive },
+      payload: {
+        name: room.name,
+        description: room.description ?? undefined,
+        capacity: room.capacity,
+        floor: room.floor,
+        joinGroup: room.joinGroup ?? undefined,
+        isActive: !room.isActive,
+        facilityIds: room.facilities.map((f) => f.id),
+      },
     })
   }
 
@@ -80,16 +88,16 @@ function RoomsPage() {
         </Button>
       </div>
 
-      {/* Filter Lokasi */}
+      {/* Filter Lantai */}
       <div className="flex flex-wrap items-center gap-2">
-        {locations.map((loc) => (
+        {floors.map((label) => (
           <Button
-            key={loc}
+            key={label}
             size="sm"
-            variant={locationFilter === loc ? 'default' : 'outline'}
-            onClick={() => setLocationFilter(loc)}
+            variant={floorFilter === label ? 'default' : 'outline'}
+            onClick={() => setFloorFilter(label)}
           >
-            {loc === 'ALL' ? 'Semua Lokasi' : loc}
+            {label === 'ALL' ? 'Semua Lantai' : label}
           </Button>
         ))}
       </div>
@@ -110,7 +118,7 @@ function RoomsPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Nama Ruangan</TableHead>
-                  <TableHead>Lokasi</TableHead>
+                  <TableHead>Lantai</TableHead>
                   <TableHead>Kapasitas</TableHead>
                   <TableHead>Fasilitas</TableHead>
                   <TableHead>Status</TableHead>
@@ -130,11 +138,16 @@ function RoomsPage() {
                 ) : (
                   filteredRooms.map((room) => (
                     <TableRow key={room.id}>
-                      <TableCell className="font-medium">{room.name}</TableCell>
                       <TableCell>
-                        <Badge variant="secondary">
-                          {room.floorOrLocation}
-                        </Badge>
+                        <div className="font-medium">{room.name}</div>
+                        {room.joinGroup && (
+                          <span className="text-xs text-slate-400">
+                            Join Group: {room.joinGroup}
+                          </span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant="secondary">{room.floorLabel}</Badge>
                       </TableCell>
                       <TableCell>
                         <span className="inline-flex items-center gap-1 text-sm text-slate-600">

@@ -47,6 +47,10 @@ export function formatTimeRange(startTime: string, endTime: string): string {
   return `${dayjs(startTime).format('HH:mm')} - ${dayjs(endTime).format('HH:mm')}`
 }
 
+export function isBookingInRoom(booking: Booking, roomId: number): boolean {
+  return booking.rooms.some((room) => room.id === roomId)
+}
+
 /**
  * Mengecek apakah sebuah booking jatuh pada tanggal tertentu (mendukung booking 1 hari maupun multi-hari)
  */
@@ -68,7 +72,7 @@ export function isBookingOnDate(
  */
 export function checkBookingOverlap(
   candidate: {
-    roomId: number
+    roomIds: number[]
     startTime: string
     endTime: string
     excludeBookingId?: number
@@ -80,10 +84,14 @@ export function checkBookingOverlap(
 
   const conflict = existingBookings.find((item) => {
     if (item.status === 'CANCELLED') return false
-    if (item.roomId !== candidate.roomId) return false
     if (candidate.excludeBookingId && item.id === candidate.excludeBookingId) {
       return false
     }
+
+    const hasSharedRoom = item.rooms.some((r) =>
+      candidate.roomIds.includes(r.id),
+    )
+    if (!hasSharedRoom) return false
 
     const existingStart = dayjs(item.startTime)
     const existingEnd = dayjs(item.endTime)

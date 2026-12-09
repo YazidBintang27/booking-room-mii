@@ -1,10 +1,12 @@
 import dayjs from 'dayjs'
 import isBetween from 'dayjs/plugin/isBetween'
 import { CalendarPlus, Users } from 'lucide-react'
-import { Card, CardContent, CardHeader, CardTitle } from '../ui/card'
-import { Badge } from '../ui/badge'
-import { Button } from '../ui/button'
-import type { Booking, Room } from '@/types/booking'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { isBookingInRoom } from '@/lib/date-utils'
+import type { Booking } from '@/types/booking'
+import type { Room } from '@/types/room'
 
 dayjs.extend(isBetween)
 
@@ -27,7 +29,7 @@ export function RoomSummaryCards({
         const activeBooking = bookings.find(
           (b) =>
             b.status === 'CONFIRMED' &&
-            b.roomId === room.id &&
+            isBookingInRoom(b, room.id) &&
             now.isBetween(dayjs(b.startTime), dayjs(b.endTime), null, '[)'),
         )
 
@@ -39,7 +41,7 @@ export function RoomSummaryCards({
                   <CardTitle className="text-base">{room.name}</CardTitle>
                   <p className="mt-1 inline-flex items-center gap-1 text-xs text-slate-500">
                     <Users className="h-3.5 w-3.5" />
-                    Kapasitas {room.capacity} orang • {room.floorOrLocation}
+                    Kapasitas {room.capacity} orang • {room.floorLabel}
                   </p>
                 </div>
 
@@ -50,7 +52,7 @@ export function RoomSummaryCards({
                 ) : (
                   <Badge
                     variant="secondary"
-                    className="bg-emerald-50 text-emerald-700 border-emerald-200"
+                    className="border-emerald-200 bg-emerald-50 text-emerald-700"
                   >
                     Tersedia
                   </Badge>

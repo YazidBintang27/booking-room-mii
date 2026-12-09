@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
+import { useQueryClient } from '@tanstack/react-query'
 import { Plus, X } from 'lucide-react'
 import {
   Dialog,
@@ -15,13 +16,28 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
-import { useCreateRoom, useFacilities, useUpdateRoom } from '@/hooks/use-rooms'
-import type { Room } from '@/types/booking'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  ROOM_KEYS,
+  useCreateRoom,
+  useFacilities,
+  useUpdateRoom,
+} from '@/hooks/use-rooms'
+import { roomService } from '@/services/room.service'
+import { FLOOR_OPTIONS, type Floor, type Room } from '@/types/room'
 
 const roomFormSchema = z.object({
-  name: z.string().min(2, 'Nama ruangan minimal 2 karakter'),
-  floorOrLocation: z.string().min(2, 'Lokasi/lantai wajib diisi'),
+  name: z.string().min(2, 'Nama ruangan minimal 2 karakter').max(100),
+  floor: z.enum(['FLOOR_18', 'FLOOR_37']),
   capacity: z.coerce.number().min(1, 'Kapasitas minimal 1 orang'),
+  description: z.string().optional(),
+  joinGroup: z.string().max(50).optional(),
   isActive: z.boolean(),
 })
 
@@ -38,12 +54,16 @@ export function RoomFormModal({
   onOpenChange,
   editingRoom,
 }: RoomFormModalProps) {
+  const queryClient = useQueryClient()
   const { data: existingFacilities = [] } = useFacilities()
   const createRoom = useCreateRoom()
   const updateRoom = useUpdateRoom()
 
-  const [selectedFacilities, setSelectedFacilities] = useState<string[]>([])
+  const [selectedFacilityNames, setSelectedFacilityNames] = useState<string[]>(
+    [],
+  )
   const [newFacilityInput, setNewFacilityInput] = useState('')
+  const [isSavingFacilities, setIsSavingFacilities] = useState(false)
 
   const {
     register,
@@ -56,12 +76,15 @@ export function RoomFormModal({
     resolver: zodResolver(roomFormSchema),
     defaultValues: {
       name: '',
-      floorOrLocation: 'Lt. 37',
+      floor: 'FLOOR_37',
       capacity: 10,
+      description: '',
+      joinGroup: '',
       isActive: true,
     },
   })
 
+  const watchedFloor = watch('floor')
   const isActiveValue = watch('isActive')
 
   useEffect(() => {
@@ -70,19 +93,23 @@ export function RoomFormModal({
     if (editingRoom) {
       reset({
         name: editingRoom.name,
-        floorOrLocation: editingRoom.floorOrLocation,
+        floor: editingRoom.floor,
         capacity: editingRoom.capacity,
+        description: editingRoom.description ?? '',
+        joinGroup: editingRoom.joinGroup ?? '',
         isActive: editingRoom.isActive,
       })
-      setSelectedFacilities(editingRoom.facilities.map((f) => f.name))
+      setSelectedFacilityNames(editingRoom.facilities.map((f) => f.name))
     } else {
       reset({
         name: '',
-        floorOrLocation: 'Lt. 37',
+        floor: 'FLOOR_37',
         capacity: 10,
+        description: '',
+        joinGroup: '',
         isActive: true,
       })
-      setSelectedFacilities([])
+      setSelectedFacilityNames([])
     }
     setNewFacilityInput('')
   }, [open, editingRoom, reset])
@@ -90,43 +117,72 @@ export function RoomFormModal({
   const handleAddFacility = (name: string) => {
     const trimmed = name.trim()
     if (!trimmed) return
-    const alreadyExists = selectedFacilities.some(
+    const alreadyExists = selectedFacilityNames.some(
       (item) => item.toLowerCase() === trimmed.toLowerCase(),
     )
     if (!alreadyExists) {
-      setSelectedFacilities((prev) => [...prev, trimmed])
+      setSelectedFacilityNames((prev) => [...prev, trimmed])
     }
     setNewFacilityInput('')
   }
 
   const handleRemoveFacility = (name: string) => {
-    setSelectedFacilities((prev) => prev.filter((item) => item !== name))
+    setSelectedFacilityNames((prev) => prev.filter((item) => item !== name))
   }
 
   const onSubmit = async (values: RoomFormValues) => {
-    const payload = {
-      ...values,
-      facilityNames: selectedFacilities,
-    }
+    setIsSavingFacilities(true)
+    try {
+      // Ubah daftar nama fasilitas terpilih menjadi array facilityIds
+      const facilityIds: number[] = []
+      for (const facName of selectedFacilityNames) {
+        const matched = existingFacilities.find(
+          (f) => f.name.toLowerCase() === facName.toLowerCase(),
+        )
+        if (matched) {
+          facilityIds.push(matched.id)
+        } else {
+          const created = await roomService.createFacility({ name: facName })
+          facilityIds.push(created.id)
+        }
+      }
 
-    if (editingRoom) {
-      await updateRoom.mutateAsync({ id: editingRoom.id, payload })
-    } else {
-      await createRoom.mutateAsync(payload)
-    }
+      await queryClient.invalidateQueries({ queryKey: ROOM_KEYS.facilities })
 
-    onOpenChange(false)
+      const payload = {
+        name: values.name,
+        floor: values.floor,
+        capacity: values.capacity,
+        description: values.description || undefined,
+        joinGroup: values.joinGroup || undefined,
+        isActive: values.isActive,
+        facilityIds,
+      }
+
+      if (editingRoom) {
+        await updateRoom.mutateAsync({ id: editingRoom.id, payload })
+      } else {
+        await createRoom.mutateAsync(payload)
+      }
+
+      onOpenChange(false)
+    } finally {
+      setIsSavingFacilities(false)
+    }
   }
 
-  const isPending = createRoom.isPending || updateRoom.isPending
+  const isPending =
+    isSavingFacilities || createRoom.isPending || updateRoom.isPending
 
-  // Saran fasilitas yang belum dipilih
   const suggestedFacilities = existingFacilities.filter(
     (fac) =>
-      !selectedFacilities.some(
+      !selectedFacilityNames.some(
         (sel) => sel.toLowerCase() === fac.name.toLowerCase(),
       ),
   )
+
+  const currentFloorLabel =
+    FLOOR_OPTIONS.find((f) => f.value === watchedFloor)?.label ?? watchedFloor
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -136,8 +192,7 @@ export function RoomFormModal({
             {editingRoom ? 'Edit Ruangan' : 'Tambah Ruangan Baru'}
           </DialogTitle>
           <DialogDescription>
-            Atur detail ruangan, kapasitas, serta daftar fasilitas yang
-            tersedia.
+            Atur detail ruangan, lantai, kapasitas, serta fasilitasnya.
           </DialogDescription>
         </DialogHeader>
 
@@ -156,23 +211,28 @@ export function RoomFormModal({
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="room-location">Lantai / Lokasi</Label>
-              <Input
-                id="room-location"
-                placeholder="Contoh: Lt. 37 / IT Camp"
-                {...register('floorOrLocation')}
-              />
-              {errors.floorOrLocation && (
-                <p className="text-xs text-red-500">
-                  {errors.floorOrLocation.message}
-                </p>
-              )}
+              <Label>Lantai</Label>
+              <Select
+                value={watchedFloor}
+                onValueChange={(val) => setValue('floor', val as Floor)}
+              >
+                <SelectTrigger className="w-full">
+                  <SelectValue>{currentFloorLabel}</SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {FLOOR_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-3">
             <div className="space-y-1.5">
-              <Label htmlFor="room-capacity">Kapasitas (Orang)</Label>
+              <Label htmlFor="room-capacity">Kapasitas (Org)</Label>
               <Input
                 id="room-capacity"
                 type="number"
@@ -187,8 +247,17 @@ export function RoomFormModal({
             </div>
 
             <div className="space-y-1.5">
-              <Label>Status Ruangan</Label>
-              <div className="flex h-9 items-center gap-2">
+              <Label htmlFor="room-join-group">Join Group (Opsional)</Label>
+              <Input
+                id="room-join-group"
+                placeholder="Misal: LT37-A"
+                {...register('joinGroup')}
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Status</Label>
+              <div className="flex h-9 items-center gap-1.5">
                 <Button
                   type="button"
                   size="sm"
@@ -209,18 +278,26 @@ export function RoomFormModal({
             </div>
           </div>
 
+          <div className="space-y-1.5">
+            <Label htmlFor="room-desc">Deskripsi (Opsional)</Label>
+            <Input
+              id="room-desc"
+              placeholder="Catatan tambahan tentang ruangan..."
+              {...register('description')}
+            />
+          </div>
+
           {/* Pengelolaan Fasilitas */}
           <div className="space-y-2">
             <Label>Fasilitas Ruangan</Label>
 
-            {/* Fasilitas Terpilih */}
             <div className="flex min-h-10 flex-wrap gap-1.5 rounded-md border bg-slate-50 p-2">
-              {selectedFacilities.length === 0 ? (
+              {selectedFacilityNames.length === 0 ? (
                 <span className="text-xs text-slate-400">
                   Belum ada fasilitas dipilih
                 </span>
               ) : (
-                selectedFacilities.map((fac) => (
+                selectedFacilityNames.map((fac) => (
                   <Badge
                     key={fac}
                     variant="secondary"
@@ -239,7 +316,6 @@ export function RoomFormModal({
               )}
             </div>
 
-            {/* Input Fasilitas Baru */}
             <div className="flex gap-2">
               <Input
                 placeholder="Ketik nama fasilitas baru..."
@@ -262,7 +338,6 @@ export function RoomFormModal({
               </Button>
             </div>
 
-            {/* Pilihan Cepat Fasilitas Tersedia */}
             {suggestedFacilities.length > 0 && (
               <div className="pt-1">
                 <p className="mb-1 text-xs text-slate-500">

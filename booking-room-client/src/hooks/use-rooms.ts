@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { roomService } from '@/services/room.service'
-import type { CreateRoomPayload, UpdateRoomPayload } from '@/types/booking'
+import type { RoomRequest } from '@/types/room'
 
 export const ROOM_KEYS = {
   all: ['rooms'] as const,
@@ -26,10 +26,9 @@ export function useCreateRoom() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (payload: CreateRoomPayload) => roomService.createRoom(payload),
+    mutationFn: (payload: RoomRequest) => roomService.createRoom(payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ROOM_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: ROOM_KEYS.facilities })
       toast.success('Ruangan berhasil ditambahkan')
     },
     onError: (err: Error) => {
@@ -42,11 +41,10 @@ export function useUpdateRoom() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: ({ id, payload }: { id: number; payload: UpdateRoomPayload }) =>
+    mutationFn: ({ id, payload }: { id: number; payload: RoomRequest }) =>
       roomService.updateRoom(id, payload),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ROOM_KEYS.all })
-      queryClient.invalidateQueries({ queryKey: ROOM_KEYS.facilities })
       toast.success('Data ruangan berhasil diperbarui')
     },
     onError: (err: Error) => {
