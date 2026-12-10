@@ -1,9 +1,16 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import dayjs from 'dayjs'
-import { AlertCircle, Check } from 'lucide-react'
+import {
+  AlertCircle,
+  CalendarClock,
+  Check,
+  CheckCircle2,
+  Link2,
+  Users,
+} from 'lucide-react'
 import {
   Dialog,
   DialogContent,
@@ -15,10 +22,23 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Switch } from '@/components/ui/switch'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  TIME_SLOTS,
+  addMinutesToTime,
   checkBookingOverlap,
   formatTimeRange,
   getNextBookableDate,
+  getSmartDefaultTimeRange,
+  isBookingOnDate,
+  isPastDateTime,
   isSunday,
 } from '@/lib/date-utils'
 import { getRoomColorTheme } from '@/lib/room-colors'
@@ -26,6 +46,13 @@ import { cn } from '@/lib/utils'
 import { useCreateBooking, useUpdateBooking } from '@/hooks/use-bookings'
 import type { Booking } from '@/types/booking'
 import type { Room } from '@/types/room'
+
+const DURATION_PRESETS = [
+  { label: '1 Jam', minutes: 60 },
+  { label: '1,5 Jam', minutes: 90 },
+  { label: '2 Jam', minutes: 120 },
+  { label: '3 Jam', minutes: 180 },
+]
 
 const bookingFormSchema = z
   .object({
@@ -52,6 +79,10 @@ const bookingFormSchema = z
     message: 'Jam selesai harus lebih akhir dari jam mulai',
     path: ['endHour'],
   })
+  .refine((data) => !isPastDateTime(data.date, data.startHour), {
+    message: 'Waktu mulai tidak boleh di masa lalu',
+    path: ['startHour'],
+  })
 
 type BookingFormValues = z.infer<typeof bookingFormSchema>
 
@@ -77,6 +108,11 @@ export function BookingFormModal({
   const createBooking = useCreateBooking()
   const updateBooking = useUpdateBooking()
 
+  const [primaryRoomId, setPrimaryRoomId] = useState<number | null>(
+    defaultRoomId ?? null,
+  )
+  const [joinWithPartner, setJoinWithPartner] = useState(false)
+
   const {
     register,
     handleSubmit,
@@ -89,8 +125,8 @@ export function BookingFormModal({
     defaultValues: {
       roomIds: defaultRoomId ? [defaultRoomId] : [],
       date: getNextBookableDate(defaultDate),
-      startHour: '08:00',
-      endHour: '12:00',
+      startHour: '09:00',
+      endHour: '10:00',
       title: '',
       bookedByName: '',
       email: '',
@@ -101,6 +137,11 @@ export function BookingFormModal({
     if (!open) return
 
     if (editingBooking) {
+      const initialPrimaryId = editingBooking.rooms[0]?.id ?? null
+      const initialJoined = editingBooking.rooms.length > 1
+      setPrimaryRoomId(initialPrimaryId)
+      setJoinWithPartner(initialJoined)
+
       reset({
         roomIds: editingBooking.rooms.map((r) => r.id),
         date: dayjs(editingBooking.startTime).format('YYYY-MM-DD'),
@@ -111,49 +152,111 @@ export function BookingFormModal({
         email: editingBooking.email,
       })
     } else {
+      const targetDate = getNextBookableDate(defaultDate)
+      const smartTime = getSmartDefaultTimeRange(targetDate)
+      setPrimaryRoomId(defaultRoomId ?? null)
+      setJoinWithPartner(false)
+
       reset({
         roomIds: defaultRoomId ? [defaultRoomId] : [],
-        date: getNextBookableDate(defaultDate),
-        startHour: '08:00',
-        endHour: '12:00',
+        date: targetDate,
+        startHour: smartTime.startHour,
+        endHour: smartTime.endHour,
         title: '',
         bookedByName: '',
         email: '',
       })
     }
-  }, [open, editingBooking, defaultRoomId, defaultDate, rooms, reset])
+  }, [open, editingBooking, defaultRoomId, defaultDate, reset])
 
-  const watchedRoomIds = watch('roomIds') ?? []
+  const rawRoomIds = watch('roomIds')
+  const watchedRoomIds = useMemo(() => rawRoomIds ?? [], [rawRoomIds])
   const watchedDate = watch('date')
   const watchedStart = watch('startHour')
   const watchedEnd = watch('endHour')
   const watchedTitle = watch('title') ?? ''
   const watchedBookedBy = watch('bookedByName') ?? ''
+
   const isSelectedDateSunday = isSunday(watchedDate)
+  const isSelectedTimePast = isPastDateTime(watchedDate, watchedStart)
 
-  const selectedRooms = rooms.filter((r) => watchedRoomIds.includes(r.id))
-  const firstSelectedRoom = selectedRooms[0]
+  const primaryRoom = rooms.find((r) => r.id === primaryRoomId)
+  const partnerRoom = primaryRoom?.partnerRoomId
+    ? rooms.find(
+        (r) => r.id === primaryRoom.partnerRoomId && r.floor === primaryRoom.floor,
+      )
+    : undefined
 
-  // Validasi pasangan ruangan (1-to-1) di lantai yang sama
-  const isRoomSelectable = (room: Room): boolean => {
-    if (!firstSelectedRoom) return true
-    if (watchedRoomIds.includes(room.id)) return true
-    if (!firstSelectedRoom.partnerRoomId) return false
-    return (
-      room.id === firstSelectedRoom.partnerRoomId &&
-      room.floor === firstSelectedRoom.floor
-    )
+  // Pastikan custom jam dari booking lama tetap muncul di dropdown Select
+  const availableStartSlots = useMemo(() => {
+    const slots = TIME_SLOTS.slice(0, -1) // sampai 20:30
+    if (watchedStart && !slots.includes(watchedStart)) {
+      return [...slots, watchedStart].sort()
+    }
+    return slots
+  }, [watchedStart])
+
+  const availableEndSlots = useMemo(() => {
+    const slots = TIME_SLOTS.filter((t) => t > watchedStart)
+    if (watchedEnd && watchedEnd > watchedStart && !slots.includes(watchedEnd)) {
+      return [...slots, watchedEnd].sort()
+    }
+    return slots
+  }, [watchedStart, watchedEnd])
+
+  const handleSelectPrimaryRoom = (room: Room) => {
+    setPrimaryRoomId(room.id)
+    setJoinWithPartner(false)
+    setValue('roomIds', [room.id], { shouldValidate: true })
   }
 
-  const toggleRoomSelection = (roomId: number) => {
-    const exists = watchedRoomIds.includes(roomId)
-    const next = exists
-      ? watchedRoomIds.filter((id) => id !== roomId)
-      : [...watchedRoomIds, roomId]
-    setValue('roomIds', next, { shouldValidate: true })
+  const handleToggleJoinPartner = (checked: boolean) => {
+    setJoinWithPartner(checked)
+    if (!primaryRoom) return
+    const nextIds =
+      checked && partnerRoom ? [primaryRoom.id, partnerRoom.id] : [primaryRoom.id]
+    setValue('roomIds', nextIds, { shouldValidate: true })
   }
 
-  const overlappingBooking =
+  const handleStartHourChange = (nextStart: string) => {
+    setValue('startHour', nextStart, { shouldValidate: true })
+    if (watchedEnd <= nextStart) {
+      setValue('endHour', addMinutesToTime(nextStart, 60), {
+        shouldValidate: true,
+      })
+    }
+  }
+
+  const handleApplyDuration = (minutes: number) => {
+    if (!watchedStart) return
+    setValue('endHour', addMinutesToTime(watchedStart, minutes), {
+      shouldValidate: true,
+    })
+  }
+
+  // Jadwal yang sudah terisi pada tanggal & ruangan terpilih agar user tidak menebak-nebak
+  const occupiedSlotsOnDate = useMemo(() => {
+    if (watchedRoomIds.length === 0 || !watchedDate || isSelectedDateSunday) {
+      return []
+    }
+
+    return existingBookings
+      .filter((b) => {
+        if (b.status === 'CANCELLED') return false
+        if (editingBooking && b.id === editingBooking.id) return false
+        if (!isBookingOnDate(b, watchedDate)) return false
+        return b.rooms.some((r) => watchedRoomIds.includes(r.id))
+      })
+      .sort((a, b) => dayjs(a.startTime).diff(dayjs(b.startTime)))
+  }, [
+    existingBookings,
+    watchedRoomIds,
+    watchedDate,
+    isSelectedDateSunday,
+    editingBooking,
+  ])
+
+  const conflictInfo =
     watchedRoomIds.length > 0 &&
     watchedDate &&
     watchedStart &&
@@ -169,6 +272,10 @@ export function BookingFormModal({
           existingBookings,
         )
       : null
+
+  const totalSelectedCapacity = rooms
+    .filter((r) => watchedRoomIds.includes(r.id))
+    .reduce((sum, r) => sum + r.capacity, 0)
 
   const onSubmit = async (values: BookingFormValues) => {
     const payload = {
@@ -190,6 +297,7 @@ export function BookingFormModal({
   }
 
   const isPending = createBooking.isPending || updateBooking.isPending
+  const todayMinDate = dayjs().format('YYYY-MM-DD')
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -199,8 +307,7 @@ export function BookingFormModal({
             {editingBooking ? 'Edit Jadwal Booking' : 'Buat Booking Ruangan'}
           </DialogTitle>
           <DialogDescription>
-            Pilih satu atau beberapa ruangan (jika digabung), lalu tentukan
-            tanggal dan jam sesi.
+            Pilih ruangan, tentukan jadwal, dan lengkapi data kegiatan Anda.
           </DialogDescription>
         </DialogHeader>
 
@@ -209,13 +316,14 @@ export function BookingFormModal({
           className="flex min-h-0 flex-auto flex-col overflow-hidden"
         >
           <div className="min-h-0 flex-auto space-y-4 overflow-y-auto overscroll-contain p-4">
-            {/* Multi-Pilih Ruangan dipisah per Lantai */}
+            {/* Pilih Ruangan (Single-select agar mudah ganti ruangan kapan saja) */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <Label>Pilih Ruangan</Label>
-                {firstSelectedRoom?.partnerRoomName && (
-                  <span className="text-xs font-medium text-indigo-600">
-                    Dapat digabung dengan {firstSelectedRoom.partnerRoomName}
+                {watchedRoomIds.length > 0 && (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-slate-600">
+                    <Users className="h-3.5 w-3.5 text-slate-400" />
+                    Total kapasitas: <strong>{totalSelectedCapacity} org</strong>
                   </span>
                 )}
               </div>
@@ -238,20 +346,17 @@ export function BookingFormModal({
                     </p>
                     <div className="grid grid-cols-2 gap-2">
                       {floorRooms.map((room) => {
-                        const isSelected = watchedRoomIds.includes(room.id)
-                        const selectable = isRoomSelectable(room)
+                        const isPrimary = primaryRoomId === room.id
+                        const isJoinedPartner =
+                          joinWithPartner && partnerRoom?.id === room.id
+                        const isSelected = isPrimary || isJoinedPartner
                         const theme = getRoomColorTheme(room.id)
-                        const isJoinablePartner =
-                          !isSelected &&
-                          selectable &&
-                          Boolean(firstSelectedRoom?.partnerRoomId)
 
                         return (
                           <button
                             key={room.id}
                             type="button"
-                            disabled={!selectable}
-                            onClick={() => toggleRoomSelection(room.id)}
+                            onClick={() => handleSelectPrimaryRoom(room)}
                             className={cn(
                               'flex items-center justify-between rounded-md border border-l-4 px-3 py-2 text-left text-xs transition-all',
                               theme.borderLeft,
@@ -262,23 +367,21 @@ export function BookingFormModal({
                                     theme.pillText,
                                     'ring-1 ring-slate-400/50 shadow-2xs',
                                   )
-                                : selectable
-                                  ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                                  : 'cursor-not-allowed border-slate-100 bg-slate-50/70 text-slate-400 opacity-45',
+                                : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50',
                             )}
                           >
                             <div className="min-w-0 pr-2">
                               <div className="flex items-center gap-1.5 font-semibold">
                                 <span className="truncate">{room.name}</span>
-                                {isJoinablePartner && (
+                                {isJoinedPartner && (
                                   <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
-                                    Gabung
+                                    Digabung
                                   </span>
                                 )}
                               </div>
                               <div className="mt-0.5 text-[11px] opacity-75">
                                 {room.roomCode ? `${room.roomCode} • ` : ''}
-                                Kapasitas {room.capacity} org
+                                {room.capacity} org
                               </div>
                             </div>
 
@@ -298,67 +401,241 @@ export function BookingFormModal({
                 )
               })}
 
+              {/* Opsi Gabung Ruangan yang eksplisit dengan Switch */}
+              {primaryRoom && partnerRoom && (
+                <label
+                  htmlFor="join-partner-switch"
+                  className={cn(
+                    'flex cursor-pointer items-center justify-between gap-3 rounded-lg border px-3 py-2.5 transition-colors',
+                    joinWithPartner
+                      ? 'border-indigo-300 bg-indigo-50/80'
+                      : 'border-dashed border-slate-300 bg-slate-50/70 hover:border-indigo-300',
+                  )}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <Link2 className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600" />
+                    <div>
+                      <p className="text-xs font-semibold text-slate-900">
+                        Gabungkan dengan {partnerRoom.name}
+                      </p>
+                      <p className="text-[11px] text-slate-600">
+                        Kapasitas menjadi{' '}
+                        <strong>
+                          {primaryRoom.capacity + partnerRoom.capacity} orang
+                        </strong>{' '}
+                        ({primaryRoom.capacity} + {partnerRoom.capacity} org)
+                      </p>
+                    </div>
+                  </div>
+
+                  <Switch
+                    id="join-partner-switch"
+                    checked={joinWithPartner}
+                    onCheckedChange={handleToggleJoinPartner}
+                  />
+                </label>
+              )}
+
               {errors.roomIds && (
                 <p className="text-xs text-red-500">{errors.roomIds.message}</p>
               )}
             </div>
 
             {/* Tanggal & Jam */}
-            <div className="grid gap-3 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label htmlFor="booking-date">Tanggal</Label>
-                <Input
-                  id="booking-date"
-                  type="date"
-                  aria-invalid={Boolean(errors.date) || isSelectedDateSunday}
-                  {...register('date')}
-                />
-                {(errors.date || isSelectedDateSunday) && (
-                  <p className="text-xs text-red-500">
-                    {errors.date?.message ??
-                      'Booking tidak tersedia pada hari Minggu'}
-                  </p>
-                )}
+            <div className="space-y-2.5">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="booking-date">Tanggal</Label>
+                  <Input
+                    id="booking-date"
+                    type="date"
+                    min={todayMinDate}
+                    aria-invalid={Boolean(errors.date) || isSelectedDateSunday}
+                    {...register('date')}
+                  />
+                  {(errors.date || isSelectedDateSunday) && (
+                    <p className="text-xs text-red-500">
+                      {errors.date?.message ??
+                        'Booking tidak tersedia pada hari Minggu'}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Jam Mulai</Label>
+                  <Select
+                    value={watchedStart}
+                    onValueChange={(val) => {
+                      if (val) handleStartHourChange(val)
+                    }}
+                  >
+                    <SelectTrigger
+                      className="w-full"
+                      aria-invalid={
+                        Boolean(errors.startHour) || isSelectedTimePast
+                      }
+                    >
+                      <SelectValue>{watchedStart} WIB</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent className="max-h-60">
+                      {availableStartSlots.map((slot) => (
+                        <SelectItem key={slot} value={slot}>
+                          {slot} WIB
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {(errors.startHour || isSelectedTimePast) && (
+                    <p className="text-xs text-red-500">
+                      {errors.startHour?.message ??
+                        'Waktu mulai tidak boleh di masa lalu'}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <Label>Jam Selesai</Label>
+                  <Select
+                    value={watchedEnd}
+                    onValueChange={(val) => {
+                      if (val) {
+                        setValue('endHour', val, { shouldValidate: true })
+                      }
+                    }}
+                  >
+                    <SelectTrigger
+                      className="w-full"
+                      aria-invalid={Boolean(errors.endHour)}
+                    >
+                      <SelectValue>{watchedEnd} WIB</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent className="max-h-60">
+                      {availableEndSlots.map((slot) => (
+                        <SelectItem key={slot} value={slot}>
+                          {slot} WIB
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {errors.endHour && (
+                    <p className="text-xs text-red-500">
+                      {errors.endHour.message}
+                    </p>
+                  )}
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="booking-start">Jam Mulai</Label>
-                <Input
-                  id="booking-start"
-                  type="time"
-                  {...register('startHour')}
-                />
-                {errors.startHour && (
-                  <p className="text-xs text-red-500">
-                    {errors.startHour.message}
-                  </p>
-                )}
+              {/* Preset Durasi Cepat */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-[11px] text-slate-500">
+                  Durasi cepat:
+                </span>
+                {DURATION_PRESETS.map((preset) => {
+                  const targetEnd = addMinutesToTime(
+                    watchedStart,
+                    preset.minutes,
+                  )
+                  const isActivePreset = watchedEnd === targetEnd
+                  return (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => handleApplyDuration(preset.minutes)}
+                      className={cn(
+                        'rounded-full border px-2.5 py-0.5 text-[11px] font-medium transition-colors',
+                        isActivePreset
+                          ? 'border-blue-600 bg-blue-50 text-blue-700'
+                          : 'border-slate-200 bg-white text-slate-600 hover:border-slate-400 hover:text-slate-900',
+                      )}
+                    >
+                      {preset.label}
+                    </button>
+                  )
+                })}
               </div>
 
-              <div className="space-y-1.5">
-                <Label htmlFor="booking-end">Jam Selesai</Label>
-                <Input id="booking-end" type="time" {...register('endHour')} />
-                {errors.endHour && (
-                  <p className="text-xs text-red-500">
-                    {errors.endHour.message}
-                  </p>
+              {/* Preview Jadwal Terisi pada Ruangan & Tanggal Terpilih */}
+              {watchedRoomIds.length > 0 &&
+                watchedDate &&
+                !isSelectedDateSunday && (
+                  <div
+                    className={cn(
+                      'rounded-md border px-3 py-2 text-xs',
+                      occupiedSlotsOnDate.length === 0
+                        ? 'border-emerald-200 bg-emerald-50/70 text-emerald-800'
+                        : 'border-slate-200 bg-slate-50 text-slate-700',
+                    )}
+                  >
+                    {occupiedSlotsOnDate.length === 0 ? (
+                      <div className="flex items-center gap-1.5">
+                        <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+                        <span>
+                          Belum ada jadwal terisi pada{' '}
+                          <strong>
+                            {dayjs(watchedDate).format('DD MMM YYYY')}
+                          </strong>{' '}
+                          — semua jam tersedia.
+                        </span>
+                      </div>
+                    ) : (
+                      <div className="space-y-1.5">
+                        <div className="flex items-center gap-1.5 font-medium text-slate-800">
+                          <CalendarClock className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                          <span>
+                            Sudah terisi pada{' '}
+                            {dayjs(watchedDate).format('DD MMM YYYY')}:
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {occupiedSlotsOnDate.map((b) => {
+                            const matchedRoomNames = b.rooms
+                              .filter((r) => watchedRoomIds.includes(r.id))
+                              .map((r) => r.name)
+                              .join(' & ')
+                            return (
+                              <span
+                                key={b.id}
+                                className="inline-flex items-center gap-1 rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-700"
+                              >
+                                <strong>
+                                  {formatTimeRange(b.startTime, b.endTime)}
+                                </strong>
+                                {watchedRoomIds.length > 1 && (
+                                  <span className="text-indigo-700">
+                                    ({matchedRoomNames})
+                                  </span>
+                                )}
+                                <span className="max-w-32 truncate text-slate-500">
+                                  • {b.title}
+                                </span>
+                              </span>
+                            )
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
                 )}
-              </div>
             </div>
 
-            {overlappingBooking && (
+            {/* Peringatan Bentrok Spesifik */}
+            {conflictInfo && (
               <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-xs text-red-700">
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                 <div>
                   <p className="font-semibold">Jadwal bentrok terdeteksi!</p>
                   <p>
-                    Ruangan tersebut sudah dibooking untuk{' '}
-                    <strong>{overlappingBooking.title}</strong> (
+                    Ruangan{' '}
+                    <strong>
+                      {conflictInfo.conflictingRoomNames.join(' & ')}
+                    </strong>{' '}
+                    sudah dibooking untuk{' '}
+                    <strong>{conflictInfo.booking.title}</strong> (
                     {formatTimeRange(
-                      overlappingBooking.startTime,
-                      overlappingBooking.endTime,
+                      conflictInfo.booking.startTime,
+                      conflictInfo.booking.endTime,
                     )}
-                    ) oleh {overlappingBooking.bookedByName}.
+                    ) oleh {conflictInfo.booking.bookedByName}.
                   </p>
                 </div>
               </div>
@@ -425,8 +702,12 @@ export function BookingFormModal({
                   placeholder="budi@metrodata.co.id"
                   {...register('email')}
                 />
-                {errors.email && (
+                {errors.email ? (
                   <p className="text-xs text-red-500">{errors.email.message}</p>
+                ) : (
+                  <p className="text-[11px] text-slate-400">
+                    Konfirmasi & pengingat dikirim ke email ini
+                  </p>
                 )}
               </div>
             </div>
@@ -443,7 +724,10 @@ export function BookingFormModal({
             <Button
               type="submit"
               disabled={
-                isPending || Boolean(overlappingBooking) || isSelectedDateSunday
+                isPending ||
+                Boolean(conflictInfo) ||
+                isSelectedDateSunday ||
+                isSelectedTimePast
               }
             >
               {isPending

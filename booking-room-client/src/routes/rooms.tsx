@@ -4,6 +4,7 @@ import {
   Building2,
   ChevronDown,
   ChevronRight,
+  Link2,
   Pencil,
   Plus,
   Trash2,
@@ -20,6 +21,16 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { RoomFormModal } from '@/components/rooms/room-form-modal'
 import { useDeleteRoom, useRooms, useUpdateRoom } from '@/hooks/use-rooms'
 import { cn } from '@/lib/utils'
@@ -41,6 +52,8 @@ function RoomsPage() {
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingRoom, setEditingRoom] = useState<Room | null>(null)
+  const [roomToDelete, setRoomToDelete] = useState<Room | null>(null)
+  const [roomToToggle, setRoomToToggle] = useState<Room | null>(null)
   const [collapsedFloors, setCollapsedFloors] = useState<
     Record<string, boolean>
   >({})
@@ -59,27 +72,30 @@ function RoomsPage() {
     setIsModalOpen(true)
   }
 
-  const handleToggleActive = (room: Room) => {
-    updateRoom.mutate({
-      id: room.id,
+  const handleConfirmToggleActive = async () => {
+    if (!roomToToggle) return
+    await updateRoom.mutateAsync({
+      id: roomToToggle.id,
       payload: {
-        name: room.name,
-        description: room.description ?? undefined,
-        capacity: room.capacity,
-        floor: room.floor,
-        partnerRoomId: room.partnerRoomId ?? undefined,
-        isActive: !room.isActive,
-        facilityIds: room.facilities.map((f) => f.id),
+        roomCode: roomToToggle.roomCode,
+        name: roomToToggle.name,
+        description: roomToToggle.description ?? undefined,
+        capacity: roomToToggle.capacity,
+        floor: roomToToggle.floor,
+        partnerRoomId: roomToToggle.partnerRoomId ?? null,
+        isActive: !roomToToggle.isActive,
+        facilityIds: roomToToggle.facilities.map((f) => f.id),
       },
     })
+    setRoomToToggle(null)
   }
 
-  const handleDelete = (room: Room) => {
-    const confirmed = window.confirm(
-      `Yakin ingin menghapus ruangan "${room.name}"?`,
-    )
-    if (confirmed) {
-      deleteRoom.mutate(room.id)
+  const handleConfirmDelete = async () => {
+    if (!roomToDelete) return
+    try {
+      await deleteRoom.mutateAsync(roomToDelete.id)
+    } finally {
+      setRoomToDelete(null)
     }
   }
 
@@ -89,7 +105,8 @@ function RoomsPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Kelola Ruangan</h1>
           <p className="text-sm text-slate-500">
-            Atur daftar ruangan yang tersedia untuk booking beserta fasilitasnya
+            Atur daftar ruangan, pasangan gabung, status aktif, serta
+            fasilitasnya
           </p>
         </div>
 
@@ -183,14 +200,15 @@ function RoomsPage() {
                                   {room.roomCode && (
                                     <Badge
                                       variant="outline"
-                                      className="text-[11px] font-normal text-slate-500"
+                                      className="font-mono text-[11px] font-normal text-slate-500"
                                     >
                                       {room.roomCode}
                                     </Badge>
                                   )}
                                 </div>
                                 {room.partnerRoomName && (
-                                  <span className="text-xs text-slate-400">
+                                  <span className="mt-0.5 inline-flex items-center gap-1 text-xs text-indigo-600">
+                                    <Link2 className="h-3 w-3" />
                                     Gabung dengan: {room.partnerRoomName}
                                   </span>
                                 )}
@@ -217,8 +235,9 @@ function RoomsPage() {
                               <TableCell>
                                 <button
                                   type="button"
-                                  onClick={() => handleToggleActive(room)}
+                                  onClick={() => setRoomToToggle(room)}
                                   title="Klik untuk ubah status aktif"
+                                  className="cursor-pointer"
                                 >
                                   <Badge
                                     variant={
@@ -227,7 +246,7 @@ function RoomsPage() {
                                     className={
                                       room.isActive
                                         ? 'bg-emerald-600 hover:bg-emerald-700'
-                                        : 'text-slate-500'
+                                        : 'text-slate-500 hover:bg-slate-200'
                                     }
                                   >
                                     {room.isActive ? 'Aktif' : 'Nonaktif'}
@@ -248,7 +267,7 @@ function RoomsPage() {
                                     size="icon"
                                     variant="ghost"
                                     className="text-red-600 hover:bg-red-50 hover:text-red-700"
-                                    onClick={() => handleDelete(room)}
+                                    onClick={() => setRoomToDelete(room)}
                                     title="Hapus Ruangan"
                                   >
                                     <Trash2 className="h-4 w-4" />
@@ -272,6 +291,78 @@ function RoomsPage() {
         onOpenChange={setIsModalOpen}
         editingRoom={editingRoom}
       />
+
+      {/* Konfirmasi Ubah Status Aktif/Nonaktif */}
+      <AlertDialog
+        open={Boolean(roomToToggle)}
+        onOpenChange={(open) => {
+          if (!open) setRoomToToggle(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {roomToToggle?.isActive
+                ? `Nonaktifkan Ruangan "${roomToToggle.name}"?`
+                : `Aktifkan Ruangan "${roomToToggle?.name}"?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {roomToToggle?.isActive
+                ? 'Ruangan yang dinonaktifkan tidak akan muncul pada pilihan booking baru, tetapi riwayat booking yang sudah ada tetap tersimpan.'
+                : 'Ruangan akan kembali tampil di jadwal dan tersedia untuk pemesanan baru.'}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={updateRoom.isPending}>
+              Batal
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant={roomToToggle?.isActive ? 'destructive' : 'default'}
+              disabled={updateRoom.isPending}
+              onClick={handleConfirmToggleActive}
+            >
+              {updateRoom.isPending
+                ? 'Menyimpan...'
+                : roomToToggle?.isActive
+                  ? 'Ya, Nonaktifkan'
+                  : 'Ya, Aktifkan'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Konfirmasi Hapus Ruangan */}
+      <AlertDialog
+        open={Boolean(roomToDelete)}
+        onOpenChange={(open) => {
+          if (!open) setRoomToDelete(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              Hapus Ruangan &ldquo;{roomToDelete?.name}&rdquo;?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Tindakan ini permanen. Jika ruangan sudah pernah memiliki riwayat
+              booking, penghapusan akan ditolak — gunakan status{' '}
+              <strong>Nonaktif</strong> sebagai gantinya.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleteRoom.isPending}>
+              Batal
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={deleteRoom.isPending}
+              onClick={handleConfirmDelete}
+            >
+              {deleteRoom.isPending ? 'Menghapus...' : 'Ya, Hapus'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

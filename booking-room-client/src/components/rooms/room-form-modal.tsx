@@ -40,32 +40,31 @@ import {
 
 const NO_PARTNER_VALUE = '__NONE__'
 
-const roomFormSchema = z
-  .object({
-    roomCode: z
-      .string()
-      .max(30, 'Kode ruangan maksimal 30 karakter')
-      .optional(),
-    name: z.string().min(2, 'Nama ruangan minimal 2 karakter').max(100),
-    floor: z.enum(['FLOOR_18', 'FLOOR_37']),
-    capacity: z.coerce.number().min(1, 'Kapasitas minimal 1 orang'),
-    description: z.string().optional(),
-    partnerRoomId: z.string().optional(),
-    isActive: z.boolean(),
-  })
-  .refine(
-    (data) => {
-      const trimmed = data.roomCode?.trim().toUpperCase()
-      if (!trimmed) return true
-      const prefix = `${getFloorCodePrefix(data.floor)}-`
-      return trimmed.startsWith(prefix) && trimmed.length > prefix.length
-    },
-    {
-      message:
-        'Kode ruangan harus diawali prefix lantai (contoh: LT37-01 / LT18-01)',
-      path: ['roomCode'],
-    },
-  )
+function extractCodeSuffix(roomCode: string | undefined, floor: Floor): string {
+  if (!roomCode) return ''
+  const upper = roomCode.trim().toUpperCase()
+  const prefix = `${getFloorCodePrefix(floor)}-`
+  if (upper.startsWith(prefix)) {
+    return upper.slice(prefix.length)
+  }
+  return upper
+}
+
+const roomFormSchema = z.object({
+  roomCodeSuffix: z
+    .string()
+    .max(20, 'Kode ruangan maksimal 20 karakter')
+    .regex(/^[A-Za-z0-9-]*$/, 'Hanya huruf, angka, dan tanda hubung (-)')
+    .optional(),
+  name: z.string().min(2, 'Nama ruangan minimal 2 karakter').max(100),
+  floor: z.enum(['FLOOR_18', 'FLOOR_37']),
+  capacity: z
+    .number({ message: 'Kapasitas wajib berupa angka' })
+    .min(1, 'Kapasitas minimal 1 orang'),
+  description: z.string().optional(),
+  partnerRoomId: z.string().optional(),
+  isActive: z.boolean(),
+})
 
 type RoomFormValues = z.infer<typeof roomFormSchema>
 
@@ -102,7 +101,7 @@ export function RoomFormModal({
   } = useForm<RoomFormValues>({
     resolver: zodResolver(roomFormSchema),
     defaultValues: {
-      roomCode: '',
+      roomCodeSuffix: '',
       name: '',
       floor: 'FLOOR_37',
       capacity: 10,
@@ -113,7 +112,6 @@ export function RoomFormModal({
   })
 
   const watchedFloor = watch('floor')
-  const watchedRoomCode = watch('roomCode') ?? ''
   const watchedPartnerRoomId = watch('partnerRoomId') ?? ''
   const isActiveValue = watch('isActive')
 
@@ -140,13 +138,6 @@ export function RoomFormModal({
         setValue('partnerRoomId', '', { shouldValidate: true })
       }
     }
-
-    // Reset kode ruangan jika masih memakai prefix lantai lama
-    const trimmedCode = watchedRoomCode.trim().toUpperCase()
-    const nextPrefix = `${getFloorCodePrefix(nextFloor)}-`
-    if (trimmedCode && !trimmedCode.startsWith(nextPrefix)) {
-      setValue('roomCode', '', { shouldValidate: true })
-    }
   }
 
   useEffect(() => {
@@ -154,7 +145,10 @@ export function RoomFormModal({
 
     if (editingRoom) {
       reset({
-        roomCode: editingRoom.roomCode ?? '',
+        roomCodeSuffix: extractCodeSuffix(
+          editingRoom.roomCode,
+          editingRoom.floor,
+        ),
         name: editingRoom.name,
         floor: editingRoom.floor,
         capacity: editingRoom.capacity,
@@ -167,7 +161,7 @@ export function RoomFormModal({
       setSelectedFacilityNames(editingRoom.facilities.map((f) => f.name))
     } else {
       reset({
-        roomCode: '',
+        roomCodeSuffix: '',
         name: '',
         floor: 'FLOOR_37',
         capacity: 10,
@@ -199,9 +193,21 @@ export function RoomFormModal({
   const onSubmit = async (values: RoomFormValues) => {
     setIsSavingFacilities(true)
     try {
+      // Sertakan otomatis teks fasilitas yang diketik user namun belum sempat di-klik "+ Tambah"
+      const finalFacilityNames = [...selectedFacilityNames]
+      const pendingFacility = newFacilityInput.trim()
+      if (
+        pendingFacility &&
+        !finalFacilityNames.some(
+          (item) => item.toLowerCase() === pendingFacility.toLowerCase(),
+        )
+      ) {
+        finalFacilityNames.push(pendingFacility)
+      }
+
       // Ubah daftar nama fasilitas terpilih menjadi array facilityIds
       const facilityIds: number[] = []
-      for (const facName of selectedFacilityNames) {
+      for (const facName of finalFacilityNames) {
         const matched = existingFacilities.find(
           (f) => f.name.toLowerCase() === facName.toLowerCase(),
         )
@@ -215,10 +221,13 @@ export function RoomFormModal({
 
       await queryClient.invalidateQueries({ queryKey: ROOM_KEYS.facilities })
 
+      const trimmedSuffix = values.roomCodeSuffix?.trim().toUpperCase()
+      const composedRoomCode = trimmedSuffix
+        ? `${getFloorCodePrefix(values.floor)}-${trimmedSuffix}`
+        : undefined
+
       const payload = {
-        roomCode: values.roomCode?.trim()
-          ? values.roomCode.trim().toUpperCase()
-          : undefined,
+        roomCode: composedRoomCode,
         name: values.name,
         floor: values.floor,
         capacity: values.capacity,
@@ -226,7 +235,7 @@ export function RoomFormModal({
         partnerRoomId: values.partnerRoomId
           ? Number(values.partnerRoomId)
           : null,
-        isActive: values.isActive,
+        isActive: editingRoom ? values.isActive : true,
         facilityIds,
       }
 
@@ -263,8 +272,8 @@ export function RoomFormModal({
             {editingRoom ? 'Edit Ruangan' : 'Tambah Ruangan Baru'}
           </DialogTitle>
           <DialogDescription>
-            Atur detail ruangan, kode unik, lantai, pasangan gabung, serta
-            fasilitasnya.
+            Atur nama ruangan, lantai, kapasitas, pasangan gabung, serta
+            fasilitas yang tersedia.
           </DialogDescription>
         </DialogHeader>
 
@@ -309,20 +318,50 @@ export function RoomFormModal({
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label htmlFor="room-code">Kode Ruangan (Opsional)</Label>
-                <Input
-                  id="room-code"
-                  placeholder={`Otomatis (misal: ${floorCodePrefix}-01)`}
-                  className="font-mono uppercase"
-                  {...register('roomCode')}
-                />
-                {errors.roomCode && (
+                <div className="flex items-center">
+                  <span className="inline-flex h-8 items-center rounded-l-lg border border-r-0 border-input bg-slate-100 px-2.5 font-mono text-xs font-semibold text-slate-600">
+                    {floorCodePrefix}-
+                  </span>
+                  <Input
+                    id="room-code"
+                    placeholder="Otomatis (mis. 06)"
+                    className="rounded-l-none font-mono uppercase"
+                    {...register('roomCodeSuffix')}
+                  />
+                </div>
+                {errors.roomCodeSuffix ? (
                   <p className="text-xs text-red-500">
-                    {errors.roomCode.message}
+                    {errors.roomCodeSuffix.message}
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-slate-400">
+                    Kosongkan untuk generate otomatis
                   </p>
                 )}
               </div>
 
               <div className="space-y-1.5">
+                <Label htmlFor="room-capacity">Kapasitas (Org)</Label>
+                <Input
+                  id="room-capacity"
+                  type="number"
+                  min={1}
+                  {...register('capacity', { valueAsNumber: true })}
+                />
+                {errors.capacity && (
+                  <p className="text-xs text-red-500">
+                    {errors.capacity.message}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div
+                className={
+                  editingRoom ? 'space-y-1.5' : 'space-y-1.5 sm:col-span-2'
+                }
+              >
                 <Label>Dapat Digabung Dengan (Opsional)</Label>
                 <Select
                   value={watchedPartnerRoomId || NO_PARTNER_VALUE}
@@ -349,12 +388,14 @@ export function RoomFormModal({
                       const alreadyPairedWithOther =
                         Boolean(room.partnerRoomId) &&
                         room.partnerRoomId !== editingRoom?.id
+                      const isInactivePartner =
+                        !room.isActive && room.partnerRoomId !== editingRoom?.id
 
                       return (
                         <SelectItem
                           key={room.id}
                           value={String(room.id)}
-                          disabled={alreadyPairedWithOther}
+                          disabled={alreadyPairedWithOther || isInactivePartner}
                         >
                           <span>
                             {room.name}{' '}
@@ -367,57 +408,52 @@ export function RoomFormModal({
                                 · Berpasangan dgn {room.partnerRoomName}
                               </span>
                             )}
+                            {!alreadyPairedWithOther && isInactivePartner && (
+                              <span className="text-xs text-slate-400">
+                                {' '}
+                                · Nonaktif
+                              </span>
+                            )}
                           </span>
                         </SelectItem>
                       )
                     })}
                   </SelectContent>
                 </Select>
-              </div>
-            </div>
-
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="room-capacity">Kapasitas (Org)</Label>
-                <Input
-                  id="room-capacity"
-                  type="number"
-                  min={1}
-                  {...register('capacity')}
-                />
-                {errors.capacity && (
-                  <p className="text-xs text-red-500">
-                    {errors.capacity.message}
-                  </p>
-                )}
+                <p className="text-[11px] text-slate-400">
+                  Pasangan terhubung dua arah secara otomatis di lantai yang
+                  sama
+                </p>
               </div>
 
-              <div className="space-y-1.5">
-                <Label>Status</Label>
-                <div className="flex h-8 items-center gap-1.5">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={isActiveValue ? 'default' : 'outline'}
-                    className={
-                      isActiveValue
-                        ? 'bg-emerald-600 text-white hover:bg-emerald-700'
-                        : ''
-                    }
-                    onClick={() => setValue('isActive', true)}
-                  >
-                    Aktif
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={!isActiveValue ? 'destructive' : 'outline'}
-                    onClick={() => setValue('isActive', false)}
-                  >
-                    Nonaktif
-                  </Button>
+              {editingRoom && (
+                <div className="space-y-1.5">
+                  <Label>Status Ruangan</Label>
+                  <div className="flex h-8 items-center gap-1.5">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={isActiveValue ? 'default' : 'outline'}
+                      className={
+                        isActiveValue
+                          ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                          : ''
+                      }
+                      onClick={() => setValue('isActive', true)}
+                    >
+                      Aktif
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={!isActiveValue ? 'destructive' : 'outline'}
+                      onClick={() => setValue('isActive', false)}
+                    >
+                      Nonaktif
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -460,7 +496,7 @@ export function RoomFormModal({
 
               <div className="flex gap-2">
                 <Input
-                  placeholder="Ketik nama fasilitas baru..."
+                  placeholder="Ketik nama fasilitas baru lalu Enter..."
                   value={newFacilityInput}
                   onChange={(e) => setNewFacilityInput(e.target.value)}
                   onKeyDown={(e) => {

@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
@@ -57,7 +58,7 @@ public class BookingServiceImpl implements BookingService {
                 request.getEndTime()
         );
         if (hasConflict) {
-            throw new ConflictException("One or more selected rooms are already booked for the requested time slot");
+            throw new ConflictException("Satu atau lebih ruangan yang dipilih sudah dibooking pada rentang waktu tersebut");
         }
 
         Booking booking = bookingMapper.toEntity(request, rooms);
@@ -74,7 +75,7 @@ public class BookingServiceImpl implements BookingService {
     public BookingResponse updateBooking(Long id, BookingRequest request) {
         Booking booking = findBookingOrThrow(id);
         if (booking.getStatus() == BookingStatus.CANCELLED) {
-            throw new BadRequestException("Cannot update a cancelled booking");
+            throw new BadRequestException("Booking yang sudah dibatalkan tidak dapat diubah");
         }
 
         validateTimeRange(request.getStartTime(), request.getEndTime());
@@ -88,7 +89,7 @@ public class BookingServiceImpl implements BookingService {
                 id
         );
         if (hasConflict) {
-            throw new ConflictException("One or more selected rooms are already booked for the requested time slot");
+            throw new ConflictException("Satu atau lebih ruangan yang dipilih sudah dibooking pada rentang waktu tersebut");
         }
 
         boolean startTimeChanged = !booking.getStartTime().equals(request.getStartTime());
@@ -113,7 +114,7 @@ public class BookingServiceImpl implements BookingService {
     public void cancelBooking(Long id) {
         Booking booking = findBookingOrThrow(id);
         if (booking.getStatus() == BookingStatus.CANCELLED) {
-            throw new BadRequestException("Booking is already cancelled");
+            throw new BadRequestException("Booking ini sudah dibatalkan sebelumnya");
         }
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
@@ -133,10 +134,16 @@ public class BookingServiceImpl implements BookingService {
 
     private void validateTimeRange(LocalDateTime startTime, LocalDateTime endTime) {
         if (startTime == null || endTime == null) {
-            throw new BadRequestException("Start time and end time are required");
+            throw new BadRequestException("Waktu mulai dan waktu selesai wajib diisi");
+        }
+        if (startTime.getDayOfWeek() == DayOfWeek.SUNDAY) {
+            throw new BadRequestException("Booking tidak tersedia pada hari Minggu");
+        }
+        if (startTime.isBefore(LocalDateTime.now())) {
+            throw new BadRequestException("Waktu mulai booking tidak boleh di masa lalu");
         }
         if (!endTime.isAfter(startTime)) {
-            throw new BadRequestException("End time must be after start time");
+            throw new BadRequestException("Waktu selesai harus lebih akhir dari waktu mulai");
         }
     }
 
@@ -156,7 +163,7 @@ public class BookingServiceImpl implements BookingService {
 
         for (Room room : foundRooms) {
             if (!Boolean.TRUE.equals(room.getIsActive())) {
-                throw new BadRequestException("Room '" + room.getName() + "' is currently inactive");
+                throw new BadRequestException("Ruangan '" + room.getName() + "' sedang nonaktif dan tidak dapat dibooking");
             }
         }
 
@@ -172,7 +179,7 @@ public class BookingServiceImpl implements BookingService {
                     && first.getPartnerRoom().getId().equals(second.getId())
                     && second.getPartnerRoom().getId().equals(first.getId());
             if (!canJoin) {
-                throw new BadRequestException("Selected rooms cannot be joined together");
+                throw new BadRequestException("Ruangan yang dipilih tidak dapat digabung bersama");
             }
         }
 

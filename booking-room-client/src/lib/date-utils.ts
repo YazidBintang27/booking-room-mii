@@ -24,6 +24,16 @@ const DAY_NAMES_ID: Record<number, string> = {
 }
 
 /**
+ * Daftar slot waktu kelipatan 30 menit (07:00 - 21:00)
+ */
+export const TIME_SLOTS: string[] = Array.from({ length: 29 }, (_, index) => {
+  const totalMinutes = 7 * 60 + index * 30
+  const hours = String(Math.floor(totalMinutes / 60)).padStart(2, '0')
+  const minutes = String(totalMinutes % 60).padStart(2, '0')
+  return `${hours}:${minutes}`
+})
+
+/**
  * Mengecek apakah tanggal jatuh pada hari Minggu (isoWeekday === 7)
  */
 export function isSunday(dateStr: string): boolean {
@@ -43,6 +53,54 @@ export function getNextBookableDate(dateStr?: string): string {
     return target.add(1, 'day').format('YYYY-MM-DD')
   }
   return target.format('YYYY-MM-DD')
+}
+
+/**
+ * Menghasilkan jam mulai & selesai default yang kontekstual (durasi 1 jam).
+ * Jika tanggal adalah hari ini, otomatis membulatkan ke kelipatan 30 menit berikutnya.
+ */
+export function getSmartDefaultTimeRange(targetDateStr?: string): {
+  startHour: string
+  endHour: string
+} {
+  const now = dayjs()
+  const todayStr = now.format('YYYY-MM-DD')
+
+  if (!targetDateStr || targetDateStr !== todayStr) {
+    return { startHour: '09:00', endHour: '10:00' }
+  }
+
+  const currentMinutes = now.hour() * 60 + now.minute()
+  const roundedStart = Math.ceil((currentMinutes + 1) / 30) * 30
+  const clampedStart = Math.max(8 * 60, Math.min(roundedStart, 20 * 60))
+  const clampedEnd = Math.min(clampedStart + 60, 21 * 60)
+
+  const formatMin = (m: number) =>
+    `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
+
+  return {
+    startHour: formatMin(clampedStart),
+    endHour: formatMin(clampedEnd),
+  }
+}
+
+/**
+ * Menambahkan durasi menit ke jam "HH:mm" (dibatasi maksimal 21:00)
+ */
+export function addMinutesToTime(timeStr: string, deltaMinutes: number): string {
+  const [h, m] = timeStr.split(':').map(Number)
+  if (Number.isNaN(h) || Number.isNaN(m)) return '10:00'
+  const total = Math.min(h * 60 + m + deltaMinutes, 21 * 60)
+  return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
+}
+
+/**
+ * Mengecek apakah kombinasi tanggal + jam sudah terlewat dari waktu saat ini
+ */
+export function isPastDateTime(dateStr: string, timeStr: string): boolean {
+  if (!dateStr || !timeStr) return false
+  const candidate = dayjs(`${dateStr}T${timeStr}:00`)
+  return candidate.isValid() && candidate.isBefore(dayjs())
 }
 
 /**
@@ -89,8 +147,13 @@ export function isBookingOnDate(
   return target.isBetween(start, end, 'day', '[]')
 }
 
+export interface BookingConflictInfo {
+  booking: Booking
+  conflictingRoomNames: string[]
+}
+
 /**
- * Validasi anti-bentrok untuk ruangan dan rentang waktu yang sama
+ * Validasi anti-bentrok beserta informasi spesifik ruangan mana yang bentrok
  */
 export function checkBookingOverlap(
   candidate: {
@@ -100,27 +163,32 @@ export function checkBookingOverlap(
     excludeBookingId?: number
   },
   existingBookings: Booking[],
-): Booking | null {
+): BookingConflictInfo | null {
   const newStart = dayjs(candidate.startTime)
   const newEnd = dayjs(candidate.endTime)
 
-  const conflict = existingBookings.find((item) => {
-    if (item.status === 'CANCELLED') return false
+  for (const item of existingBookings) {
+    if (item.status === 'CANCELLED') continue
     if (candidate.excludeBookingId && item.id === candidate.excludeBookingId) {
-      return false
+      continue
     }
 
-    const hasSharedRoom = item.rooms.some((r) =>
+    const sharedRooms = item.rooms.filter((r) =>
       candidate.roomIds.includes(r.id),
     )
-    if (!hasSharedRoom) return false
+    if (sharedRooms.length === 0) continue
 
     const existingStart = dayjs(item.startTime)
     const existingEnd = dayjs(item.endTime)
 
     // Rumus standar interval overlap: A_start < B_end && A_end > B_start
-    return newStart.isBefore(existingEnd) && newEnd.isAfter(existingStart)
-  })
+    if (newStart.isBefore(existingEnd) && newEnd.isAfter(existingStart)) {
+      return {
+        booking: item,
+        conflictingRoomNames: sharedRooms.map((r) => r.name),
+      }
+    }
+  }
 
-  return conflict ?? null
+  return null
 }

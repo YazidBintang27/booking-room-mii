@@ -49,7 +49,7 @@ public class RoomServiceImpl implements RoomService {
     public RoomResponse createRoom(RoomRequest request) {
         String name = request.getName().trim();
         if (roomRepository.existsByNameIgnoreCase(name)) {
-            throw new ConflictException("Room already exists with name: " + name);
+            throw new ConflictException("Nama ruangan sudah digunakan: " + name);
         }
 
         String roomCode = resolveAndValidateRoomCode(request.getRoomCode(), request.getFloor(), null);
@@ -74,7 +74,7 @@ public class RoomServiceImpl implements RoomService {
         Room room = findRoomOrThrow(id);
         String name = request.getName().trim();
         if (roomRepository.existsByNameIgnoreCaseAndIdNot(name, id)) {
-            throw new ConflictException("Room already exists with name: " + name);
+            throw new ConflictException("Nama ruangan sudah digunakan: " + name);
         }
 
         String roomCode = resolveAndValidateRoomCode(request.getRoomCode(), request.getFloor(), id);
@@ -118,7 +118,9 @@ public class RoomServiceImpl implements RoomService {
     public void deleteRoom(Long id) {
         Room room = findRoomOrThrow(id);
         if (bookingRepository.existsByRoomsId(id)) {
-            throw new ConflictException("Cannot delete room because it is referenced by existing bookings");
+            throw new ConflictException(
+                    "Ruangan tidak dapat dihapus karena masih memiliki riwayat booking. Gunakan status Nonaktif untuk menyembunyikannya."
+            );
         }
         if (room.getPartnerRoom() != null) {
             Room partner = room.getPartnerRoom();

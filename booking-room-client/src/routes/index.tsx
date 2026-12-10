@@ -3,9 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import dayjs from 'dayjs'
 import { Plus } from 'lucide-react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
 import { RoomSummaryCards } from '@/components/dashboard/room-summary-cards'
 import { RoomTimelineGrid } from '@/components/dashboard/room-timeline-grid'
 import { BookingFormModal } from '@/components/dashboard/booking-form-modal'
@@ -13,22 +11,20 @@ import { BookingDetailModal } from '@/components/dashboard/booking-detail-modal'
 import { useRooms } from '@/hooks/use-rooms'
 import { useBookings } from '@/hooks/use-bookings'
 import type { Booking } from '@/types/booking'
-import { getNextBookableDate, isSunday } from '@/lib/date-utils'
+import { getNextBookableDate } from '@/lib/date-utils'
 
 const searchSchema = z.object({
-  date: z
-    .string()
-    .optional()
-    .default(() => getNextBookableDate()),
+  date: z.string().optional(),
 })
 
 export const Route = createFileRoute('/')({
   validateSearch: (search) => searchSchema.parse(search),
-  component: DashboardPage,
+  component: SchedulePage,
 })
 
-function DashboardPage() {
-  const { date } = Route.useSearch()
+function SchedulePage() {
+  const { date: rawDate } = Route.useSearch()
+  const date = getNextBookableDate(rawDate)
   const navigate = Route.useNavigate()
 
   const { data: allRooms = [], isLoading: isLoadingRooms } = useRooms()
@@ -79,53 +75,36 @@ function DashboardPage() {
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Jadwal Ruangan</h1>
           <p className="text-sm text-slate-500">
-            Monitoring ketersediaan dan pemesanan ruangan
+            Cek ketersediaan ruang meeting dan buat pemesanan dengan cepat
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <Input
-            type="date"
-            value={date}
-            onChange={(e) => {
-              if (!e.target.value) return
-              if (isSunday(e.target.value)) {
-                toast.warning(
-                  'Hari Minggu tidak tersedia untuk booking. Dialihkan ke hari Senin.',
-                )
-                navigate({
-                  search: { date: getNextBookableDate(e.target.value) },
-                  resetScroll: false,
-                })
-                return
-              }
-              navigate({
-                search: { date: e.target.value },
-                resetScroll: false,
-              })
-            }}
-            className="w-44 bg-white"
-          />
-          <Button onClick={() => handleOpenCreateModal()}>
-            <Plus className="mr-1.5 h-4 w-4" />
-            Buat Booking
-          </Button>
-        </div>
+        <Button onClick={() => handleOpenCreateModal()}>
+          <Plus className="mr-1.5 h-4 w-4" />
+          Buat Booking
+        </Button>
       </div>
 
       {/* Filter Lantai */}
-      {/* <div className="flex flex-wrap items-center gap-2">
-        {floorLabels.map((label) => (
-          <Button
-            key={label}
-            size="sm"
-            variant={floorFilter === label ? 'default' : 'outline'}
-            onClick={() => setFloorFilter(label)}
-          >
-            {label === 'ALL' ? 'Semua Lantai' : label}
-          </Button>
-        ))}
-      </div> */}
+      {floorLabels.length > 2 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {floorLabels.map((label) => (
+            <Button
+              key={label}
+              size="sm"
+              variant={floorFilter === label ? 'default' : 'outline'}
+              className={
+                floorFilter === label
+                  ? 'bg-blue-700 text-white hover:bg-blue-800'
+                  : 'bg-white text-slate-600 hover:text-slate-900'
+              }
+              onClick={() => setFloorFilter(label)}
+            >
+              {label === 'ALL' ? 'Semua Lantai' : label}
+            </Button>
+          ))}
+        </div>
+      )}
 
       {isLoading ? (
         <div className="rounded-lg border bg-white py-12 text-center text-sm text-slate-500">
@@ -135,6 +114,7 @@ function DashboardPage() {
         <>
           <RoomSummaryCards
             rooms={filteredRooms}
+            allRooms={activeRooms}
             bookings={bookings}
             onQuickBook={(roomId) => handleOpenCreateModal(roomId, date)}
           />
