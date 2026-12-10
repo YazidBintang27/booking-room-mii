@@ -11,4 +11,6 @@ public interface RoomRepository extends JpaRepository<Room, Long> {
     Optional<Room> findByNameIgnoreCase(String name);
     boolean existsByNameIgnoreCase(String name);
     boolean existsByNameIgnoreCaseAndIdNot(String name, Long id);
+    boolean existsByRoomCodeIgnoreCase(String roomCode);
+    boolean existsByRoomCodeIgnoreCaseAndIdNot(String roomCode, Long id);
 }

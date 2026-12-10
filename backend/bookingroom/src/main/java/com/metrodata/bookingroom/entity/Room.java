@@ -19,6 +19,9 @@ public class Room extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "room_code", unique = true, length = 30)
+    private String roomCode;
+
     @Column(nullable = false, unique = true)
     private String name;
 
@@ -32,8 +35,9 @@ public class Room extends BaseEntity {
     @Column(nullable = false)
     private Floor floor;
 
-    @Column(name = "join_group")
-    private String joinGroup;
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "partner_room_id", unique = true)
+    private Room partnerRoom;
 
     @Builder.Default
     @Column(name = "is_active", nullable = false)

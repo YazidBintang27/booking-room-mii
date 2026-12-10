@@ -140,12 +140,15 @@ export function BookingFormModal({
   const selectedRooms = rooms.filter((r) => watchedRoomIds.includes(r.id))
   const firstSelectedRoom = selectedRooms[0]
 
-  // Tentukan apakah sebuah ruangan boleh diklik berdasarkan aturan joinGroup
+  // Tentukan apakah sebuah ruangan boleh diklik berdasarkan pasangan ruangan (1-to-1) di lantai yang sama
   const isRoomSelectable = (room: Room): boolean => {
     if (!firstSelectedRoom) return true
     if (watchedRoomIds.includes(room.id)) return true
-    if (!firstSelectedRoom.joinGroup) return false
-    return room.joinGroup === firstSelectedRoom.joinGroup
+    if (!firstSelectedRoom.partnerRoomId) return false
+    return (
+      room.id === firstSelectedRoom.partnerRoomId &&
+      room.floor === firstSelectedRoom.floor
+    )
   }
 
   const toggleRoomSelection = (roomId: number) => {
@@ -212,13 +215,13 @@ export function BookingFormModal({
           className="flex min-h-0 flex-auto flex-col overflow-hidden"
         >
           <div className="min-h-0 flex-auto space-y-4 overflow-y-auto overscroll-contain p-4">
-            {/* Multi-Pilih Ruangan dengan Validasi joinGroup & Warna Ruangan */}
+            {/* Multi-Pilih Ruangan dengan Validasi Pasangan Ruangan & Warna Ruangan */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between">
                 <Label>Pilih Ruangan</Label>
-                {firstSelectedRoom?.joinGroup && (
+                {firstSelectedRoom?.partnerRoomName && (
                   <span className="text-xs font-medium text-indigo-600">
-                    Dapat digabung
+                    Dapat digabung dengan {firstSelectedRoom.partnerRoomName}
                   </span>
                 )}
               </div>
@@ -231,7 +234,7 @@ export function BookingFormModal({
                   const isJoinablePartner =
                     !isSelected &&
                     selectable &&
-                    Boolean(firstSelectedRoom?.joinGroup)
+                    Boolean(firstSelectedRoom?.partnerRoomId)
 
                   return (
                     <button
@@ -264,6 +267,7 @@ export function BookingFormModal({
                           )}
                         </div>
                         <div className="mt-0.5 text-[11px] opacity-75">
+                          {room.roomCode ? `${room.roomCode} • ` : ''}
                           {room.floorLabel} • {room.capacity} org
                         </div>
                       </div>

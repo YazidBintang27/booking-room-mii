@@ -17,12 +17,15 @@ import java.util.List;
 @AllArgsConstructor
 public class RoomResponse {
     private Long id;
+    private String roomCode;
     private String name;
     private String description;
     private Integer capacity;
     private Floor floor;
     private String floorLabel;
-    private String joinGroup;
+    private Long partnerRoomId;
+    private String partnerRoomCode;
+    private String partnerRoomName;
     private Boolean isActive;
     private List<FacilityResponse> facilities;
     private Instant createdAt;

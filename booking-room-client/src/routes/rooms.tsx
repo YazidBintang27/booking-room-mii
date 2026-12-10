@@ -50,11 +50,12 @@ function RoomsPage() {
     updateRoom.mutate({
       id: room.id,
       payload: {
+        roomCode: room.roomCode || undefined,
         name: room.name,
         description: room.description ?? undefined,
         capacity: room.capacity,
         floor: room.floor,
-        joinGroup: room.joinGroup ?? undefined,
+        partnerRoomId: room.partnerRoomId ?? null,
         isActive: !room.isActive,
         facilityIds: room.facilities.map((f) => f.id),
       },
@@ -139,10 +140,23 @@ function RoomsPage() {
                   filteredRooms.map((room) => (
                     <TableRow key={room.id}>
                       <TableCell>
-                        <div className="font-medium">{room.name}</div>
-                        {room.joinGroup && (
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{room.name}</span>
+                          {room.roomCode && (
+                            <Badge
+                              variant="outline"
+                              className="font-mono text-[11px] text-slate-600"
+                            >
+                              {room.roomCode}
+                            </Badge>
+                          )}
+                        </div>
+                        {room.partnerRoomName && (
                           <span className="text-xs text-slate-400">
-                            Join Group: {room.joinGroup}
+                            Gabung dengan: {room.partnerRoomName}
+                            {room.partnerRoomCode
+                              ? ` (${room.partnerRoomCode})`
+                              : ''}
                           </span>
                         )}
                       </TableCell>

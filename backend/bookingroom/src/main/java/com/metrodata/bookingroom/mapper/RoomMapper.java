@@ -20,16 +20,13 @@ public class RoomMapper {
 
     private final FacilityMapper facilityMapper;
 
-    public Room toEntity(RoomRequest request, Set<Facility> facilities) {
-        String normalizedJoinGroup = request.getJoinGroup() != null && !request.getJoinGroup().isBlank()
-                ? request.getJoinGroup().trim()
-                : null;
+    public Room toEntity(RoomRequest request, String roomCode, Set<Facility> facilities) {
         return Room.builder()
+                .roomCode(roomCode)
                 .name(request.getName().trim())
                 .description(request.getDescription())
                 .capacity(request.getCapacity())
                 .floor(request.getFloor())
-                .joinGroup(normalizedJoinGroup)
                 .isActive(request.getIsActive() != null ? request.getIsActive() : true)
                 .facilities(facilities != null ? new HashSet<>(facilities) : new HashSet<>())
                 .build();
@@ -46,14 +43,19 @@ public class RoomMapper {
                         .map(facilityMapper::toResponse)
                         .toList();
 
+        Room partner = room.getPartnerRoom();
+
         return RoomResponse.builder()
                 .id(room.getId())
+                .roomCode(room.getRoomCode())
                 .name(room.getName())
                 .description(room.getDescription())
                 .capacity(room.getCapacity())
                 .floor(room.getFloor())
                 .floorLabel(room.getFloor() != null ? room.getFloor().getLabel() : null)
-                .joinGroup(room.getJoinGroup())
+                .partnerRoomId(partner != null ? partner.getId() : null)
+                .partnerRoomCode(partner != null ? partner.getRoomCode() : null)
+                .partnerRoomName(partner != null ? partner.getName() : null)
                 .isActive(room.getIsActive())
                 .facilities(facilities)
                 .createdAt(room.getCreatedAt())

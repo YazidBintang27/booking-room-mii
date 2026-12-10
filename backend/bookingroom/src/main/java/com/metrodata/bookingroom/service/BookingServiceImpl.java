@@ -161,9 +161,16 @@ public class BookingServiceImpl implements BookingService {
         }
 
         if (foundRooms.size() > 1) {
-            String firstGroup = foundRooms.get(0).getJoinGroup();
-            boolean canJoin = firstGroup != null && !firstGroup.isBlank()
-                    && foundRooms.stream().allMatch(room -> firstGroup.equals(room.getJoinGroup()));
+            if (foundRooms.size() != 2) {
+                throw new BadRequestException("Maksimal hanya 2 ruangan yang dapat digabung dalam satu booking");
+            }
+            Room first = foundRooms.get(0);
+            Room second = foundRooms.get(1);
+            boolean canJoin = first.getFloor() == second.getFloor()
+                    && first.getPartnerRoom() != null
+                    && second.getPartnerRoom() != null
+                    && first.getPartnerRoom().getId().equals(second.getId())
+                    && second.getPartnerRoom().getId().equals(first.getId());
             if (!canJoin) {
                 throw new BadRequestException("Selected rooms cannot be joined together");
             }

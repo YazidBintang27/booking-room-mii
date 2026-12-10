@@ -19,6 +19,9 @@ import java.util.Set;
 @NoArgsConstructor
 @AllArgsConstructor
 public class RoomRequest {
+    @Size(max = 30, message = "Room code must not exceed 30 characters")
+    private String roomCode;
+
     @NotBlank(message = "Room name is required")
     @Size(max = 100, message = "Room name must not exceed 100 characters")
     private String name;
@@ -32,8 +35,7 @@ public class RoomRequest {
     @NotNull(message = "Floor is required")
     private Floor floor;
 
-    @Size(max = 50, message = "Join group must not exceed 50 characters")
-    private String joinGroup;
+    private Long partnerRoomId;
 
     private Boolean isActive;
 
