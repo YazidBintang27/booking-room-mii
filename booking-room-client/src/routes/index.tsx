@@ -54,7 +54,7 @@ function DashboardPage() {
 
   const handleOpenCreateModal = (roomId?: number, targetDate?: string) => {
     setEditingBooking(null)
-    setPresetRoomId(roomId ?? filteredRooms[0]?.id)
+    setPresetRoomId(roomId)
     setPresetDate(getNextBookableDate(targetDate ?? date))
     setIsFormOpen(true)
   }

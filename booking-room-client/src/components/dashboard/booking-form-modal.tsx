@@ -112,11 +112,7 @@ export function BookingFormModal({
       })
     } else {
       reset({
-        roomIds: defaultRoomId
-          ? [defaultRoomId]
-          : rooms[0]
-            ? [rooms[0].id]
-            : [],
+        roomIds: defaultRoomId ? [defaultRoomId] : [],
         date: getNextBookableDate(defaultDate),
         startHour: '08:00',
         endHour: '12:00',
@@ -127,7 +123,6 @@ export function BookingFormModal({
     }
   }, [open, editingBooking, defaultRoomId, defaultDate, rooms, reset])
 
-  // Deklarasi watch wajib di atas sebelum dipakai oleh selectedRooms & isRoomSelectable
   const watchedRoomIds = watch('roomIds') ?? []
   const watchedDate = watch('date')
   const watchedStart = watch('startHour')
@@ -136,11 +131,10 @@ export function BookingFormModal({
   const watchedBookedBy = watch('bookedByName') ?? ''
   const isSelectedDateSunday = isSunday(watchedDate)
 
-  // Ambil objek ruangan yang sedang dipilih saat ini
   const selectedRooms = rooms.filter((r) => watchedRoomIds.includes(r.id))
   const firstSelectedRoom = selectedRooms[0]
 
-  // Tentukan apakah sebuah ruangan boleh diklik berdasarkan pasangan ruangan (1-to-1) di lantai yang sama
+  // Validasi pasangan ruangan (1-to-1) di lantai yang sama
   const isRoomSelectable = (room: Room): boolean => {
     if (!firstSelectedRoom) return true
     if (watchedRoomIds.includes(room.id)) return true
@@ -215,8 +209,6 @@ export function BookingFormModal({
           className="flex min-h-0 flex-auto flex-col overflow-hidden"
         >
           <div className="min-h-0 flex-auto space-y-4 overflow-y-auto overscroll-contain p-4">
-            {/* Multi-Pilih Ruangan dengan Validasi Pasangan Ruangan & Warna Ruangan */}
-            <div className="space-y-1.5">
             {/* Multi-Pilih Ruangan dipisah per Lantai */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
@@ -224,56 +216,10 @@ export function BookingFormModal({
                 {firstSelectedRoom?.partnerRoomName && (
                   <span className="text-xs font-medium text-indigo-600">
                     Dapat digabung dengan {firstSelectedRoom.partnerRoomName}
-                    Dapat digabung ({firstSelectedRoom.joinGroup})
                   </span>
                 )}
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
-                {rooms.map((room) => {
-                  const isSelected = watchedRoomIds.includes(room.id)
-                  const selectable = isRoomSelectable(room)
-                  const theme = getRoomColorTheme(room.id)
-                  const isJoinablePartner =
-                    !isSelected &&
-                    selectable &&
-                    Boolean(firstSelectedRoom?.partnerRoomId)
-
-                  return (
-                    <button
-                      key={room.id}
-                      type="button"
-                      disabled={!selectable}
-                      onClick={() => toggleRoomSelection(room.id)}
-                      className={cn(
-                        'flex items-center justify-between rounded-md border border-l-4 px-3 py-2 text-left text-xs transition-all',
-                        theme.borderLeft,
-                        isSelected
-                          ? cn(
-                              theme.pillBg,
-                              theme.pillBorder,
-                              theme.pillText,
-                              'ring-1 ring-slate-400/50 shadow-2xs',
-                            )
-                          : selectable
-                            ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
-                            : 'cursor-not-allowed border-slate-100 bg-slate-50/70 text-slate-400 opacity-45',
-                      )}
-                    >
-                      <div className="min-w-0 pr-2">
-                        <div className="flex items-center gap-1.5 font-semibold">
-                          <span className="truncate">{room.name}</span>
-                          {isJoinablePartner && (
-                            <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-medium text-indigo-700">
-                              Gabung
-                            </span>
-                          )}
-                        </div>
-                        <div className="mt-0.5 text-[11px] opacity-75">
-                          {room.roomCode ? `${room.roomCode} • ` : ''}
-                          {room.floorLabel} • {room.capacity} org
-                        </div>
-                      </div>
               {(
                 [
                   { floor: 'FLOOR_37', label: 'Lantai 37' },
@@ -298,7 +244,7 @@ export function BookingFormModal({
                         const isJoinablePartner =
                           !isSelected &&
                           selectable &&
-                          Boolean(firstSelectedRoom?.joinGroup)
+                          Boolean(firstSelectedRoom?.partnerRoomId)
 
                         return (
                           <button
@@ -331,6 +277,7 @@ export function BookingFormModal({
                                 )}
                               </div>
                               <div className="mt-0.5 text-[11px] opacity-75">
+                                {room.roomCode ? `${room.roomCode} • ` : ''}
                                 Kapasitas {room.capacity} org
                               </div>
                             </div>
