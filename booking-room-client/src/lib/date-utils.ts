@@ -24,13 +24,35 @@ const DAY_NAMES_ID: Record<number, string> = {
 }
 
 /**
- * Menghasilkan 7 hari (Senin - Minggu) berdasarkan tanggal referensi
+ * Mengecek apakah tanggal jatuh pada hari Minggu (isoWeekday === 7)
+ */
+export function isSunday(dateStr: string): boolean {
+  if (!dateStr) return false
+  const parsed = dayjs(dateStr)
+  return parsed.isValid() && parsed.isoWeekday() === 7
+}
+
+/**
+ * Mengembalikan tanggal yang bisa dibooking (Senin - Sabtu).
+ * Jika tanggal jatuh pada hari Minggu, otomatis digeser ke hari Senin berikutnya.
+ */
+export function getNextBookableDate(dateStr?: string): string {
+  const base = dateStr ? dayjs(dateStr) : dayjs()
+  const target = base.isValid() ? base : dayjs()
+  if (target.isoWeekday() === 7) {
+    return target.add(1, 'day').format('YYYY-MM-DD')
+  }
+  return target.format('YYYY-MM-DD')
+}
+
+/**
+ * Menghasilkan 6 hari (Senin - Sabtu) berdasarkan tanggal referensi
  */
 export function getWeekDays(referenceDate: string): WeekDayItem[] {
   const startOfWeek = dayjs(referenceDate).startOf('isoWeek')
   const todayStr = dayjs().format('YYYY-MM-DD')
 
-  return Array.from({ length: 7 }, (_, index) => {
+  return Array.from({ length: 6 }, (_, index) => {
     const current = startOfWeek.add(index, 'day')
     const dateStr = current.format('YYYY-MM-DD')
 

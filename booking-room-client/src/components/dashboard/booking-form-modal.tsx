@@ -15,7 +15,12 @@ import {
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { checkBookingOverlap, formatTimeRange } from '@/lib/date-utils'
+import {
+  checkBookingOverlap,
+  formatTimeRange,
+  getNextBookableDate,
+  isSunday,
+} from '@/lib/date-utils'
 import { getRoomColorTheme } from '@/lib/room-colors'
 import { cn } from '@/lib/utils'
 import { useCreateBooking, useUpdateBooking } from '@/hooks/use-bookings'
@@ -25,7 +30,12 @@ import type { Room } from '@/types/room'
 const bookingFormSchema = z
   .object({
     roomIds: z.array(z.number()).min(1, 'Pilih minimal 1 ruangan'),
-    date: z.string().min(1, 'Tanggal wajib diisi'),
+    date: z
+      .string()
+      .min(1, 'Tanggal wajib diisi')
+      .refine((val) => !isSunday(val), {
+        message: 'Booking tidak tersedia pada hari Minggu',
+      }),
     startHour: z.string().min(1, 'Jam mulai wajib diisi'),
     endHour: z.string().min(1, 'Jam selesai wajib diisi'),
     title: z
@@ -78,7 +88,7 @@ export function BookingFormModal({
     resolver: zodResolver(bookingFormSchema),
     defaultValues: {
       roomIds: defaultRoomId ? [defaultRoomId] : [],
-      date: defaultDate ?? dayjs().format('YYYY-MM-DD'),
+      date: getNextBookableDate(defaultDate),
       startHour: '09:00',
       endHour: '12:00',
       title: '',
@@ -107,7 +117,7 @@ export function BookingFormModal({
           : rooms[0]
             ? [rooms[0].id]
             : [],
-        date: defaultDate ?? dayjs().format('YYYY-MM-DD'),
+        date: getNextBookableDate(defaultDate),
         startHour: '09:00',
         endHour: '12:00',
         title: '',
@@ -124,6 +134,7 @@ export function BookingFormModal({
   const watchedEnd = watch('endHour')
   const watchedTitle = watch('title') ?? ''
   const watchedBookedBy = watch('bookedByName') ?? ''
+  const isSelectedDateSunday = isSunday(watchedDate)
 
   // Ambil objek ruangan yang sedang dipilih saat ini
   const selectedRooms = rooms.filter((r) => watchedRoomIds.includes(r.id))
@@ -275,9 +286,17 @@ export function BookingFormModal({
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <Label htmlFor="booking-date">Tanggal</Label>
-                <Input id="booking-date" type="date" {...register('date')} />
-                {errors.date && (
-                  <p className="text-xs text-red-500">{errors.date.message}</p>
+                <Input
+                  id="booking-date"
+                  type="date"
+                  aria-invalid={Boolean(errors.date) || isSelectedDateSunday}
+                  {...register('date')}
+                />
+                {(errors.date || isSelectedDateSunday) && (
+                  <p className="text-xs text-red-500">
+                    {errors.date?.message ??
+                      'Booking tidak tersedia pada hari Minggu'}
+                  </p>
                 )}
               </div>
 
@@ -402,7 +421,9 @@ export function BookingFormModal({
             </Button>
             <Button
               type="submit"
-              disabled={isPending || Boolean(overlappingBooking)}
+              disabled={
+                isPending || Boolean(overlappingBooking) || isSelectedDateSunday
+              }
             >
               {isPending
                 ? 'Menyimpan...'

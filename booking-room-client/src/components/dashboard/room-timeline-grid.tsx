@@ -5,6 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import {
   formatTimeRange,
+  getNextBookableDate,
   getWeekDays,
   isBookingInRoom,
   isBookingOnDate,
@@ -33,7 +34,9 @@ export function RoomTimelineGrid({
 }: RoomTimelineGridProps) {
   const weekDays = getWeekDays(selectedDate)
   const startLabel = dayjs(weekDays[0].dateStr).format('D MMM')
-  const endLabel = dayjs(weekDays[6].dateStr).format('D MMM YYYY')
+  const endLabel = dayjs(weekDays[weekDays.length - 1].dateStr).format(
+    'D MMM YYYY',
+  )
 
   const handlePrevWeek = () => {
     onChangeDate(dayjs(selectedDate).subtract(7, 'day').format('YYYY-MM-DD'))
@@ -44,7 +47,7 @@ export function RoomTimelineGrid({
   }
 
   const handleToday = () => {
-    onChangeDate(dayjs().format('YYYY-MM-DD'))
+    onChangeDate(getNextBookableDate())
   }
 
   return (
@@ -100,7 +103,7 @@ export function RoomTimelineGrid({
               {rooms.length === 0 ? (
                 <tr>
                   <td
-                    colSpan={8}
+                    colSpan={weekDays.length + 1}
                     className="py-10 text-center text-sm text-slate-500"
                   >
                     Tidak ada ruangan aktif yang cocok dengan filter.

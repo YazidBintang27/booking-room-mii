@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { z } from 'zod'
 import dayjs from 'dayjs'
 import { Plus } from 'lucide-react'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { RoomSummaryCards } from '@/components/dashboard/room-summary-cards'
@@ -12,10 +13,13 @@ import { BookingDetailModal } from '@/components/dashboard/booking-detail-modal'
 import { useRooms } from '@/hooks/use-rooms'
 import { useBookings } from '@/hooks/use-bookings'
 import type { Booking } from '@/types/booking'
-import { getFloorBadgeClass } from '@/lib/room-colors'
+import { getNextBookableDate, isSunday } from '@/lib/date-utils'
 
 const searchSchema = z.object({
-  date: z.string().optional().default(dayjs().format('YYYY-MM-DD')),
+  date: z
+    .string()
+    .optional()
+    .default(() => getNextBookableDate()),
 })
 
 export const Route = createFileRoute('/')({
@@ -51,7 +55,7 @@ function DashboardPage() {
   const handleOpenCreateModal = (roomId?: number, targetDate?: string) => {
     setEditingBooking(null)
     setPresetRoomId(roomId ?? filteredRooms[0]?.id)
-    setPresetDate(targetDate ?? date)
+    setPresetDate(getNextBookableDate(targetDate ?? date))
     setIsFormOpen(true)
   }
 
@@ -84,12 +88,21 @@ function DashboardPage() {
             type="date"
             value={date}
             onChange={(e) => {
-              if (e.target.value) {
+              if (!e.target.value) return
+              if (isSunday(e.target.value)) {
+                toast.warning(
+                  'Hari Minggu tidak tersedia untuk booking. Dialihkan ke hari Senin.',
+                )
                 navigate({
-                  search: { date: e.target.value },
+                  search: { date: getNextBookableDate(e.target.value) },
                   resetScroll: false,
                 })
+                return
               }
+              navigate({
+                search: { date: e.target.value },
+                resetScroll: false,
+              })
             }}
             className="w-44 bg-white"
           />
