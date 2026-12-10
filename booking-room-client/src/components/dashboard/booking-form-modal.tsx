@@ -24,14 +24,6 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Switch } from '@/components/ui/switch'
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-import {
-  TIME_SLOTS,
   addMinutesToTime,
   checkBookingOverlap,
   formatTimeRange,
@@ -187,23 +179,6 @@ export function BookingFormModal({
       )
     : undefined
 
-  // Pastikan custom jam dari booking lama tetap muncul di dropdown Select
-  const availableStartSlots = useMemo(() => {
-    const slots = TIME_SLOTS.slice(0, -1) // sampai 20:30
-    if (watchedStart && !slots.includes(watchedStart)) {
-      return [...slots, watchedStart].sort()
-    }
-    return slots
-  }, [watchedStart])
-
-  const availableEndSlots = useMemo(() => {
-    const slots = TIME_SLOTS.filter((t) => t > watchedStart)
-    if (watchedEnd && watchedEnd > watchedStart && !slots.includes(watchedEnd)) {
-      return [...slots, watchedEnd].sort()
-    }
-    return slots
-  }, [watchedStart, watchedEnd])
-
   const handleSelectPrimaryRoom = (room: Room) => {
     setPrimaryRoomId(room.id)
     setJoinWithPartner(false)
@@ -216,15 +191,6 @@ export function BookingFormModal({
     const nextIds =
       checked && partnerRoom ? [primaryRoom.id, partnerRoom.id] : [primaryRoom.id]
     setValue('roomIds', nextIds, { shouldValidate: true })
-  }
-
-  const handleStartHourChange = (nextStart: string) => {
-    setValue('startHour', nextStart, { shouldValidate: true })
-    if (watchedEnd <= nextStart) {
-      setValue('endHour', addMinutesToTime(nextStart, 60), {
-        shouldValidate: true,
-      })
-    }
   }
 
   const handleApplyDuration = (minutes: number) => {
@@ -462,29 +428,15 @@ export function BookingFormModal({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Jam Mulai</Label>
-                  <Select
-                    value={watchedStart}
-                    onValueChange={(val) => {
-                      if (val) handleStartHourChange(val)
-                    }}
-                  >
-                    <SelectTrigger
-                      className="w-full"
-                      aria-invalid={
-                        Boolean(errors.startHour) || isSelectedTimePast
-                      }
-                    >
-                      <SelectValue>{watchedStart} WIB</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent className="max-h-60">
-                      {availableStartSlots.map((slot) => (
-                        <SelectItem key={slot} value={slot}>
-                          {slot} WIB
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="booking-start">Jam Mulai</Label>
+                  <Input
+                    id="booking-start"
+                    type="time"
+                    aria-invalid={
+                      Boolean(errors.startHour) || isSelectedTimePast
+                    }
+                    {...register('startHour')}
+                  />
                   {(errors.startHour || isSelectedTimePast) && (
                     <p className="text-xs text-red-500">
                       {errors.startHour?.message ??
@@ -494,29 +446,13 @@ export function BookingFormModal({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label>Jam Selesai</Label>
-                  <Select
-                    value={watchedEnd}
-                    onValueChange={(val) => {
-                      if (val) {
-                        setValue('endHour', val, { shouldValidate: true })
-                      }
-                    }}
-                  >
-                    <SelectTrigger
-                      className="w-full"
-                      aria-invalid={Boolean(errors.endHour)}
-                    >
-                      <SelectValue>{watchedEnd} WIB</SelectValue>
-                    </SelectTrigger>
-                    <SelectContent className="max-h-60">
-                      {availableEndSlots.map((slot) => (
-                        <SelectItem key={slot} value={slot}>
-                          {slot} WIB
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="booking-end">Jam Selesai</Label>
+                  <Input
+                    id="booking-end"
+                    type="time"
+                    aria-invalid={Boolean(errors.endHour)}
+                    {...register('endHour')}
+                  />
                   {errors.endHour && (
                     <p className="text-xs text-red-500">
                       {errors.endHour.message}

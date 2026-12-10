@@ -405,7 +405,7 @@ export function RoomFormModal({
                             {alreadyPairedWithOther && (
                               <span className="text-xs text-slate-400">
                                 {' '}
-                                · Berpasangan dgn {room.partnerRoomName}
+                                · Berpasangan dengan {room.partnerRoomName}
                               </span>
                             )}
                             {!alreadyPairedWithOther && isInactivePartner && (

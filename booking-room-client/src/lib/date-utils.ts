@@ -24,16 +24,6 @@ const DAY_NAMES_ID: Record<number, string> = {
 }
 
 /**
- * Daftar slot waktu kelipatan 30 menit (07:00 - 21:00)
- */
-export const TIME_SLOTS: string[] = Array.from({ length: 29 }, (_, index) => {
-  const totalMinutes = 7 * 60 + index * 30
-  const hours = String(Math.floor(totalMinutes / 60)).padStart(2, '0')
-  const minutes = String(totalMinutes % 60).padStart(2, '0')
-  return `${hours}:${minutes}`
-})
-
-/**
  * Mengecek apakah tanggal jatuh pada hari Minggu (isoWeekday === 7)
  */
 export function isSunday(dateStr: string): boolean {
@@ -85,12 +75,12 @@ export function getSmartDefaultTimeRange(targetDateStr?: string): {
 }
 
 /**
- * Menambahkan durasi menit ke jam "HH:mm" (dibatasi maksimal 21:00)
+ * Menambahkan durasi menit ke jam "HH:mm" (dibatasi maksimal 23:59)
  */
 export function addMinutesToTime(timeStr: string, deltaMinutes: number): string {
   const [h, m] = timeStr.split(':').map(Number)
   if (Number.isNaN(h) || Number.isNaN(m)) return '10:00'
-  const total = Math.min(h * 60 + m + deltaMinutes, 21 * 60)
+  const total = Math.min(h * 60 + m + deltaMinutes, 23 * 60 + 59)
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 

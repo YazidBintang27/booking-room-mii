@@ -218,7 +218,7 @@ export function RoomSummaryCards({
                             <div className="inline-flex items-center gap-1.5 rounded-md border border-indigo-300/40 bg-indigo-500/30 px-2 py-1 text-[11px] font-medium text-indigo-100 backdrop-blur-xs">
                               <Link2 className="h-3 w-3 shrink-0" />
                               <span>
-                                Bisa gabung dgn {partnerRoom.name} (Total{' '}
+                                Bisa gabung dengan {partnerRoom.name} (Total{' '}
                                 {combinedCapacity} org)
                               </span>
                             </div>

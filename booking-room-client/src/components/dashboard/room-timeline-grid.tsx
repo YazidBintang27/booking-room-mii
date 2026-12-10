@@ -222,7 +222,9 @@ export function RoomTimelineGrid({
                               {room.partnerRoomName && (
                                 <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-medium text-indigo-600">
                                   <Link2 className="h-3 w-3 shrink-0" />
-                                  <span>Gabung dgn {room.partnerRoomName}</span>
+                                  <span>
+                                    Gabung dengan {room.partnerRoomName}
+                                  </span>
                                 </div>
                               )}
                             </td>
