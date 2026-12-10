@@ -1,5 +1,5 @@
 import { createRootRoute, Link, Outlet } from '@tanstack/react-router'
-import { CalendarDays, DoorOpen } from 'lucide-react'
+import { BarChart3, CalendarDays, DoorOpen } from 'lucide-react'
 import { Toaster } from '@/components/ui/sonner'
 
 export const Route = createRootRoute({
@@ -26,7 +26,14 @@ function RootLayout() {
             </div>
           </div>
 
-          <nav className="flex items-center gap-1">
+          <nav className="flex items-center gap-2">
+            <Link
+              to="/dashboard"
+              className="inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 [&.active]:bg-blue-700 [&.active]:text-white"
+            >
+              <BarChart3 className="h-4 w-4" />
+              Dashboard
+            </Link>
             <Link
               to="/"
               search={{ date: undefined }}
