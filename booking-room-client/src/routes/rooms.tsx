@@ -15,6 +15,8 @@ import {
 import { RoomFormModal } from '@/components/rooms/room-form-modal'
 import { useDeleteRoom, useRooms, useUpdateRoom } from '@/hooks/use-rooms'
 import type { Room } from '@/types/room'
+import { cn } from '@/lib/utils'
+import { getFloorBadgeClass } from '@/lib/room-colors'
 
 export const Route = createFileRoute('/rooms')({
   component: RoomsPage,
@@ -27,14 +29,10 @@ function RoomsPage() {
 
   const [isModalOpen, setIsModalOpen] = useState(false)
   const [editingRoom, setEditingRoom] = useState<Room | null>(null)
-  const [floorFilter, setFloorFilter] = useState<string>('ALL')
 
-  const floors = ['ALL', ...new Set(rooms.map((r) => r.floorLabel))]
-
-  const filteredRooms =
-    floorFilter === 'ALL'
-      ? rooms
-      : rooms.filter((r) => r.floorLabel === floorFilter)
+  const sortedRooms = [...rooms].sort((a, b) =>
+    a.floor === b.floor ? 0 : a.floor === 'FLOOR_37' ? -1 : 1,
+  )
 
   const handleOpenCreate = () => {
     setEditingRoom(null)
@@ -75,9 +73,7 @@ function RoomsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight">
-            Kelola Ruangan & Fasilitas
-          </h1>
+          <h1 className="text-2xl font-bold tracking-tight">Kelola Ruangan</h1>
           <p className="text-sm text-slate-500">
             Atur daftar ruangan yang tersedia untuk booking beserta fasilitasnya
           </p>
@@ -89,24 +85,10 @@ function RoomsPage() {
         </Button>
       </div>
 
-      {/* Filter Lantai */}
-      <div className="flex flex-wrap items-center gap-2">
-        {floors.map((label) => (
-          <Button
-            key={label}
-            size="sm"
-            variant={floorFilter === label ? 'default' : 'outline'}
-            onClick={() => setFloorFilter(label)}
-          >
-            {label === 'ALL' ? 'Semua Lantai' : label}
-          </Button>
-        ))}
-      </div>
-
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base">
-            Daftar Ruangan ({filteredRooms.length})
+            Daftar Ruangan ({sortedRooms.length})
           </CardTitle>
         </CardHeader>
         <CardContent>
@@ -118,6 +100,7 @@ function RoomsPage() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-12 text-center">No</TableHead>
                   <TableHead>Nama Ruangan</TableHead>
                   <TableHead>Lantai</TableHead>
                   <TableHead>Kapasitas</TableHead>
@@ -127,18 +110,21 @@ function RoomsPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredRooms.length === 0 ? (
+                {sortedRooms.length === 0 ? (
                   <TableRow>
                     <TableCell
-                      colSpan={6}
+                      colSpan={7}
                       className="py-8 text-center text-slate-500"
                     >
                       Belum ada data ruangan.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredRooms.map((room) => (
+                  sortedRooms.map((room, index) => (
                     <TableRow key={room.id}>
+                      <TableCell className="text-center font-medium text-slate-500">
+                        {index + 1}
+                      </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-2">
                           <span className="font-medium">{room.name}</span>
@@ -161,7 +147,15 @@ function RoomsPage() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <Badge variant="secondary">{room.floorLabel}</Badge>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            'text-xs',
+                            getFloorBadgeClass(room.floor),
+                          )}
+                        >
+                          {room.floorLabel}
+                        </Badge>
                       </TableCell>
                       <TableCell>
                         <span className="inline-flex items-center gap-1 text-sm text-slate-600">

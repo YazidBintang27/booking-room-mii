@@ -114,7 +114,7 @@ function DashboardPage() {
       </div>
 
       {/* Filter Lantai */}
-      <div className="flex flex-wrap items-center gap-2">
+      {/* <div className="flex flex-wrap items-center gap-2">
         {floorLabels.map((label) => (
           <Button
             key={label}
@@ -125,7 +125,7 @@ function DashboardPage() {
             {label === 'ALL' ? 'Semua Lantai' : label}
           </Button>
         ))}
-      </div>
+      </div> */}
 
       {isLoading ? (
         <div className="rounded-lg border bg-white py-12 text-center text-sm text-slate-500">
