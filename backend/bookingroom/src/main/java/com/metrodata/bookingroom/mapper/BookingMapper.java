@@ -21,9 +21,10 @@ public class BookingMapper {
 
     private final RoomMapper roomMapper;
 
-    public Booking toEntity(BookingRequest request, Set<Room> rooms) {
+    public Booking toEntity(BookingRequest request, Set<Room> rooms, String bookingCode) {
         Set<Room> bookingRooms = rooms != null ? new HashSet<>(rooms) : new HashSet<>();
         return Booking.builder()
+                .bookingCode(bookingCode)
                 .title(request.getTitle())
                 .bookedByName(request.getBookedByName())
                 .email(request.getEmail())
@@ -36,6 +37,14 @@ public class BookingMapper {
     }
 
     public BookingResponse toResponse(Booking booking) {
+        return toResponse(booking, true);
+    }
+
+    public BookingResponse toResponseWithCode(Booking booking) {
+        return toResponse(booking, true);
+    }
+
+    private BookingResponse toResponse(Booking booking, boolean includeBookingCode) {
         if (booking == null) {
             return null;
         }
@@ -48,6 +57,7 @@ public class BookingMapper {
 
         return BookingResponse.builder()
                 .id(booking.getId())
+                .bookingCode(includeBookingCode ? booking.getBookingCode() : null)
                 .title(booking.getTitle())
                 .bookedByName(booking.getBookedByName())
                 .email(booking.getEmail())

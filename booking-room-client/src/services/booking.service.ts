@@ -26,8 +26,12 @@ export const bookingService = {
     return res.data.data
   },
 
-  async cancelBooking(id: number): Promise<void> {
-    await api.patch(`/v1/bookings/${id}/cancel`)
+  async verifyBookingCode(id: number, bookingCode: string): Promise<void> {
+    await api.post(`/v1/bookings/${id}/verify-code`, { bookingCode })
+  },
+
+  async cancelBooking(id: number, bookingCode: string): Promise<void> {
+    await api.patch(`/v1/bookings/${id}/cancel`, { bookingCode })
   },
 
   async deleteBooking(id: number): Promise<void> {

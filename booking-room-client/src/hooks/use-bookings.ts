@@ -46,17 +46,22 @@ export function useUpdateBooking() {
   })
 }
 
+export function useVerifyBookingCode() {
+  return useMutation({
+    mutationFn: ({ id, bookingCode }: { id: number; bookingCode: string }) =>
+      bookingService.verifyBookingCode(id, bookingCode),
+  })
+}
+
 export function useCancelBooking() {
   const queryClient = useQueryClient()
 
   return useMutation({
-    mutationFn: (id: number) => bookingService.cancelBooking(id),
+    mutationFn: ({ id, bookingCode }: { id: number; bookingCode: string }) =>
+      bookingService.cancelBooking(id, bookingCode),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: BOOKING_KEYS.all })
       toast.success('Booking berhasil dibatalkan')
-    },
-    onError: (err: Error) => {
-      toast.error(err.message || 'Gagal membatalkan booking')
     },
   })
 }

@@ -8,9 +8,12 @@ import {
   CalendarClock,
   Check,
   CheckCircle2,
+  Copy,
+  KeyRound,
   Link2,
   Users,
 } from 'lucide-react'
+import { toast } from 'sonner'
 import {
   Dialog,
   DialogContent,
@@ -84,6 +87,7 @@ interface BookingFormModalProps {
   defaultRoomId?: number
   defaultDate?: string
   editingBooking?: Booking | null
+  verifiedBookingCode?: string
 }
 
 export function BookingFormModal({
@@ -94,6 +98,7 @@ export function BookingFormModal({
   defaultRoomId,
   defaultDate,
   editingBooking,
+  verifiedBookingCode,
 }: BookingFormModalProps) {
   const createBooking = useCreateBooking()
   const updateBooking = useUpdateBooking()
@@ -102,6 +107,8 @@ export function BookingFormModal({
     defaultRoomId ?? null,
   )
   const [joinWithPartner, setJoinWithPartner] = useState(false)
+  const [createdBooking, setCreatedBooking] = useState<Booking | null>(null)
+  const [copiedCode, setCopiedCode] = useState(false)
 
   const {
     register,
@@ -124,7 +131,14 @@ export function BookingFormModal({
   })
 
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      setCreatedBooking(null)
+      setCopiedCode(false)
+      return
+    }
+
+    setCreatedBooking(null)
+    setCopiedCode(false)
 
     if (editingBooking) {
       const initialPrimaryId = editingBooking.rooms[0]?.id ?? null
@@ -240,6 +254,17 @@ export function BookingFormModal({
     .filter((r) => watchedRoomIds.includes(r.id))
     .reduce((sum, r) => sum + r.capacity, 0)
 
+  const handleCopyBookingCode = async (code: string) => {
+    try {
+      await navigator.clipboard.writeText(code)
+      setCopiedCode(true)
+      toast.success('Kode booking berhasil disalin')
+      setTimeout(() => setCopiedCode(false), 2000)
+    } catch {
+      toast.error('Gagal menyalin kode booking')
+    }
+  }
+
   const onSubmit = async (values: BookingFormValues) => {
     const payload = {
       title: values.title,
@@ -248,15 +273,22 @@ export function BookingFormModal({
       startTime: `${values.date}T${values.startHour}:00`,
       endTime: `${values.date}T${values.endHour}:00`,
       roomIds: values.roomIds,
+      ...(editingBooking && verifiedBookingCode
+        ? { bookingCode: verifiedBookingCode }
+        : {}),
     }
 
     if (editingBooking) {
       await updateBooking.mutateAsync({ id: editingBooking.id, payload })
+      onOpenChange(false)
     } else {
-      await createBooking.mutateAsync(payload)
+      const created = await createBooking.mutateAsync(payload)
+      if (created.bookingCode) {
+        setCreatedBooking(created)
+      } else {
+        onOpenChange(false)
+      }
     }
-
-    onOpenChange(false)
   }
 
   const isPending = createBooking.isPending || updateBooking.isPending
@@ -265,7 +297,98 @@ export function BookingFormModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="flex max-h-[calc(100dvh-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
-        <DialogHeader className="shrink-0 border-b px-4 pt-4 pr-10 pb-3">
+        {createdBooking ? (
+          <>
+            <DialogHeader className="shrink-0 border-b px-5 pt-5 pr-10 pb-4">
+              <div className="flex items-center gap-2 text-emerald-700">
+                <CheckCircle2 className="h-5 w-5" />
+                <DialogTitle>Booking Berhasil Dibuat</DialogTitle>
+              </div>
+              <DialogDescription>
+                Simpan kode booking berikut untuk mengubah atau membatalkan
+                jadwal di kemudian hari.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 p-5">
+              {/* Kotak Kode Booking */}
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-center">
+                <div className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-700">
+                  <KeyRound className="h-3.5 w-3.5" />
+                  <span>Kode Booking Anda</span>
+                </div>
+                <div className="mt-2 font-mono text-2xl font-bold tracking-widest text-slate-900 select-all">
+                  {createdBooking.bookingCode}
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="mt-3 h-8 bg-white text-xs"
+                  onClick={() =>
+                    createdBooking.bookingCode &&
+                    handleCopyBookingCode(createdBooking.bookingCode)
+                  }
+                >
+                  {copiedCode ? (
+                    <>
+                      <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-600" />
+                      Tersalin
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="mr-1.5 h-3.5 w-3.5" />
+                      Salin Kode Booking
+                    </>
+                  )}
+                </Button>
+              </div>
+
+              {/* Ringkasan Singkat */}
+              <div className="space-y-1.5 rounded-lg border bg-slate-50 p-3.5 text-xs text-slate-700">
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Kegiatan</span>
+                  <span className="text-right font-semibold text-slate-900">
+                    {createdBooking.title}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Ruangan</span>
+                  <span className="text-right font-semibold text-slate-900">
+                    {createdBooking.rooms.map((r) => r.name).join(' + ')}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-2">
+                  <span className="text-slate-500">Jadwal</span>
+                  <span className="text-right font-semibold text-slate-900">
+                    {dayjs(createdBooking.startTime).format('DD MMM YYYY')} •{' '}
+                    {formatTimeRange(
+                      createdBooking.startTime,
+                      createdBooking.endTime,
+                    )}{' '}
+                    WIB
+                  </span>
+                </div>
+              </div>
+
+              <p className="text-center text-xs text-slate-500">
+                Informasi lengkap &amp; kode booking juga telah dikirim ke email{' '}
+                <strong className="text-slate-700">
+                  {createdBooking.email}
+                </strong>
+                .
+              </p>
+            </div>
+
+            <DialogFooter className="mx-0 mb-0 shrink-0">
+              <Button type="button" onClick={() => onOpenChange(false)}>
+                Selesai
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <DialogHeader className="shrink-0 border-b px-4 pt-4 pr-10 pb-3">
           <DialogTitle>
             {editingBooking ? 'Edit Jadwal Booking' : 'Buat Booking Ruangan'}
           </DialogTitle>
@@ -644,7 +767,7 @@ export function BookingFormModal({
                   <p className="text-xs text-red-500">{errors.email.message}</p>
                 ) : (
                   <p className="text-[11px] text-slate-400">
-                    Konfirmasi & pengingat dikirim ke email ini
+                    Informasi &amp; kode booking dikirim ke email ini
                   </p>
                 )}
               </div>
@@ -672,10 +795,12 @@ export function BookingFormModal({
                 ? 'Menyimpan...'
                 : editingBooking
                   ? 'Simpan Perubahan'
-                  : 'Konfirmasi Booking'}
+                  : 'Buat Booking'}
             </Button>
           </DialogFooter>
         </form>
+          </>
+        )}
       </DialogContent>
     </Dialog>
   )

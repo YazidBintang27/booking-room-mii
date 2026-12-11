@@ -30,40 +30,41 @@ public class MailServiceImpl implements MailService {
 
     @Override
     @Async
-    public void sendBookingConfirmation(BookingResponse booking) {
+    public void sendBookingInformation(BookingResponse booking) {
         String roomNames = booking.getRooms().stream()
                 .sorted(Comparator.comparing(RoomResponse::getName))
                 .map(room -> room.getName() + " (" + room.getFloorLabel() + ")")
                 .collect(Collectors.joining(", "));
 
-        String subject = "[Konfirmasi] Booking Ruangan: " + booking.getTitle();
+        String subject = "[Informasi] Booking Ruangan: " + booking.getTitle();
         String body = """
                 Halo %s,
 
-                Booking ruangan Anda telah berhasil dibuat dan dikonfirmasi.
+                Berikut adalah informasi booking ruangan Anda yang telah berhasil dibuat.
 
                 Detail Booking:
-                - Judul    : %s
-                - Ruangan  : %s
-                - Mulai    : %s
-                - Selesai  : %s
-                - Status   : %s
+                - Kode Booking : %s
+                - Judul        : %s
+                - Ruangan      : %s
+                - Mulai        : %s
+                - Selesai      : %s
 
-                Anda akan menerima email pengingat 1 jam sebelum jadwal dimulai. Terima kasih.
+                Simpan kode booking di atas. Kode ini diperlukan apabila Anda ingin mengubah atau membatalkan jadwal booking.
+                Anda juga akan menerima email pengingat 1 jam sebelum jadwal dimulai. Terima kasih.
                 """.formatted(
                 booking.getBookedByName(),
+                booking.getBookingCode(),
                 booking.getTitle(),
                 roomNames,
                 booking.getStartTime().format(DATE_TIME_FORMATTER),
-                booking.getEndTime().format(DATE_TIME_FORMATTER),
-                booking.getStatus()
+                booking.getEndTime().format(DATE_TIME_FORMATTER)
         );
 
         try {
             sendMail(booking.getEmail(), subject, body);
-            log.info("Sent booking confirmation email for booking id={} to {}", booking.getId(), booking.getEmail());
+            log.info("Sent booking information email for booking id={} to {}", booking.getId(), booking.getEmail());
         } catch (Exception ex) {
-            log.error("Failed to send booking confirmation email for booking id={} to {}: {}",
+            log.error("Failed to send booking information email for booking id={} to {}: {}",
                     booking.getId(), booking.getEmail(), ex.getMessage());
         }
     }

@@ -20,6 +20,9 @@ public class Booking extends BaseEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
+    @Column(name = "booking_code", unique = true, length = 20)
+    private String bookingCode;
+
     @Column(nullable = false)
     private String title;
 

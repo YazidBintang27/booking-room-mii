@@ -15,6 +15,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -27,6 +28,10 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class BookingServiceImpl implements BookingService {
+
+    private static final String BOOKING_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final int BOOKING_CODE_RANDOM_LENGTH = 6;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final BookingRepository bookingRepository;
     private final RoomRepository roomRepository;
@@ -62,11 +67,12 @@ public class BookingServiceImpl implements BookingService {
             throw new ConflictException("Satu atau lebih ruangan yang dipilih sudah dibooking pada rentang waktu tersebut");
         }
 
-        Booking booking = bookingMapper.toEntity(request, rooms);
+        String bookingCode = generateUniqueBookingCode();
+        Booking booking = bookingMapper.toEntity(request, rooms, bookingCode);
         Booking saved = bookingRepository.saveAndFlush(booking);
-        BookingResponse response = bookingMapper.toResponse(saved);
+        BookingResponse response = bookingMapper.toResponseWithCode(saved);
 
-        mailService.sendBookingConfirmation(response);
+        mailService.sendBookingInformation(response);
 
         return response;
     }
@@ -78,6 +84,7 @@ public class BookingServiceImpl implements BookingService {
         if (booking.getStatus() == BookingStatus.CANCELLED) {
             throw new BadRequestException("Booking yang sudah dibatalkan tidak dapat diubah");
         }
+        assertBookingCodeMatches(booking, request.getBookingCode());
 
         validateTimeRange(request.getStartTime(), request.getEndTime());
         Set<Room> rooms = resolveAndValidateRooms(request.getRoomIds());
@@ -111,12 +118,19 @@ public class BookingServiceImpl implements BookingService {
     }
 
     @Override
+    public void verifyBookingCode(Long id, String bookingCode) {
+        Booking booking = findBookingOrThrow(id);
+        assertBookingCodeMatches(booking, bookingCode);
+    }
+
+    @Override
     @Transactional
-    public void cancelBooking(Long id) {
+    public void cancelBooking(Long id, String bookingCode) {
         Booking booking = findBookingOrThrow(id);
         if (booking.getStatus() == BookingStatus.CANCELLED) {
             throw new BadRequestException("Booking ini sudah dibatalkan sebelumnya");
         }
+        assertBookingCodeMatches(booking, bookingCode);
         booking.setStatus(BookingStatus.CANCELLED);
         bookingRepository.save(booking);
     }
@@ -131,6 +145,31 @@ public class BookingServiceImpl implements BookingService {
     private Booking findBookingOrThrow(Long id) {
         return bookingRepository.findById(id)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking not found with id: " + id));
+    }
+
+    private void assertBookingCodeMatches(Booking booking, String rawCode) {
+        if (rawCode == null || rawCode.isBlank()) {
+            throw new BadRequestException("Kode booking wajib diisi untuk mengubah atau membatalkan jadwal");
+        }
+        String normalizedInput = rawCode.trim().toUpperCase();
+        String storedCode = booking.getBookingCode();
+        if (storedCode == null || !storedCode.equalsIgnoreCase(normalizedInput)) {
+            throw new BadRequestException("Kode booking tidak sesuai");
+        }
+    }
+
+    private String generateUniqueBookingCode() {
+        while (true) {
+            StringBuilder sb = new StringBuilder("BK-");
+            for (int i = 0; i < BOOKING_CODE_RANDOM_LENGTH; i++) {
+                int idx = SECURE_RANDOM.nextInt(BOOKING_CODE_CHARS.length());
+                sb.append(BOOKING_CODE_CHARS.charAt(idx));
+            }
+            String candidate = sb.toString();
+            if (!bookingRepository.existsByBookingCodeIgnoreCase(candidate)) {
+                return candidate;
+            }
+        }
     }
 
     private void validateTimeRange(LocalDateTime startTime, LocalDateTime endTime) {

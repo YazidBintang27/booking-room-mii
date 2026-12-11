@@ -4,6 +4,7 @@ export type BookingStatus = 'AVAILABLE' | 'CONFIRMED' | 'CANCELLED'
 
 export interface Booking {
   id: number
+  bookingCode?: string
   title: string
   bookedByName: string
   email: string
@@ -23,4 +24,5 @@ export interface BookingRequest {
   startTime: string
   endTime: string
   roomIds: number[]
+  bookingCode?: string
 }

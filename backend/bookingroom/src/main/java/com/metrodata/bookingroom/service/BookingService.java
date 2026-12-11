@@ -10,6 +10,7 @@ public interface BookingService {
     BookingResponse getBookingById(Long id);
     BookingResponse createBooking(BookingRequest request);
     BookingResponse updateBooking(Long id, BookingRequest request);
-    void cancelBooking(Long id);
+    void verifyBookingCode(Long id, String bookingCode);
+    void cancelBooking(Long id, String bookingCode);
     void deleteBooking(Long id);
 }

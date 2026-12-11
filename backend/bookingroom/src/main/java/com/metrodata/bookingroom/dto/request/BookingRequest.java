@@ -1,8 +1,6 @@
 package com.metrodata.bookingroom.dto.request;
 
 import jakarta.validation.constraints.Email;
-import jakarta.validation.constraints.Future;
-import jakarta.validation.constraints.FutureOrPresent;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
@@ -35,13 +33,14 @@ public class BookingRequest {
     private String email;
 
     @NotNull(message = "Start time is required")
-    @FutureOrPresent(message = "Start time must be in the present or future")
     private LocalDateTime startTime;
 
     @NotNull(message = "End time is required")
-    @Future(message = "End time must be in the future")
     private LocalDateTime endTime;
 
     @NotEmpty(message = "At least one room must be selected")
     private Set<Long> roomIds;
+
+    @Size(max = 20, message = "Kode booking maksimal 20 karakter")
+    private String bookingCode;
 }

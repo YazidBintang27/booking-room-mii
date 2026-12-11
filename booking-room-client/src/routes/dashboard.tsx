@@ -101,6 +101,9 @@ function BookingHistoryPage() {
   const [isDetailOpen, setIsDetailOpen] = useState(false)
   const [isFormOpen, setIsFormOpen] = useState(false)
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null)
+  const [verifiedBookingCode, setVerifiedBookingCode] = useState<
+    string | undefined
+  >()
 
   const activeRooms = useMemo(() => rooms.filter((r) => r.isActive), [rooms])
   const activeBookings = useMemo(
@@ -166,6 +169,7 @@ function BookingHistoryPage() {
 
         const roomNames = b.rooms.map((r) => r.name.toLowerCase()).join(' ')
         return (
+          (b.bookingCode ?? '').toLowerCase().includes(keyword) ||
           b.title.toLowerCase().includes(keyword) ||
           b.bookedByName.toLowerCase().includes(keyword) ||
           b.email.toLowerCase().includes(keyword) ||
@@ -208,13 +212,15 @@ function BookingHistoryPage() {
     setIsDetailOpen(true)
   }
 
-  const handleOpenEdit = (booking: Booking) => {
+  const handleOpenEdit = (booking: Booking, code: string) => {
     setEditingBooking(booking)
+    setVerifiedBookingCode(code)
     setIsFormOpen(true)
   }
 
   const handleOpenCreate = () => {
     setEditingBooking(null)
+    setVerifiedBookingCode(undefined)
     setIsFormOpen(true)
   }
 
@@ -311,7 +317,7 @@ function BookingHistoryPage() {
                 <div className="relative flex-1 sm:w-64 sm:flex-initial">
                   <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-slate-400" />
                   <Input
-                    placeholder="Cari kegiatan, nama PIC, ruangan..."
+                    placeholder="Cari kode, kegiatan, PIC, ruangan..."
                     value={searchQuery}
                     onChange={(e) => handleSearchChange(e.target.value)}
                     className="h-9 pl-8 text-xs"
@@ -350,6 +356,7 @@ function BookingHistoryPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead className="w-16 pl-5 text-center">No</TableHead>
+                    <TableHead>Kode Booking</TableHead>
                     <TableHead>Tanggal & Waktu</TableHead>
                     <TableHead>Ruangan</TableHead>
                     <TableHead>Nama Kegiatan</TableHead>
@@ -361,7 +368,7 @@ function BookingHistoryPage() {
                   {paginatedBookings.length === 0 ? (
                     <TableRow>
                       <TableCell
-                        colSpan={6}
+                        colSpan={7}
                         className="py-10 text-center text-sm text-slate-500"
                       >
                         Tidak ada jadwal booking yang cocok dengan filter.
@@ -376,6 +383,18 @@ function BookingHistoryPage() {
                       >
                         <TableCell className="pl-5 text-center font-medium text-slate-500">
                           {startIndex + index + 1}
+                        </TableCell>
+                        <TableCell>
+                          {booking.bookingCode ? (
+                            <Badge
+                              variant="outline"
+                              className="bg-slate-50 font-mono text-xs font-semibold text-slate-700"
+                            >
+                              {booking.bookingCode}
+                            </Badge>
+                          ) : (
+                            <span className="text-xs text-slate-400">-</span>
+                          )}
                         </TableCell>
                         <TableCell>
                           <div className="font-medium text-slate-900">
@@ -561,6 +580,7 @@ function BookingHistoryPage() {
         existingBookings={bookings}
         defaultDate={getNextBookableDate()}
         editingBooking={editingBooking}
+        verifiedBookingCode={verifiedBookingCode}
       />
     </div>
   )

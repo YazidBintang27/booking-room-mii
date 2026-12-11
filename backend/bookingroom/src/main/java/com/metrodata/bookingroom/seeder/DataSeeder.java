@@ -14,6 +14,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -33,6 +34,8 @@ import java.util.stream.Collectors;
 public class DataSeeder implements CommandLineRunner {
 
     private static final int TARGET_SEED_BOOKINGS = 50;
+    private static final String BOOKING_CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final FacilityRepository facilityRepository;
     private final RoomRepository roomRepository;
@@ -44,6 +47,7 @@ public class DataSeeder implements CommandLineRunner {
         Map<String, Facility> facilities = seedFacilities();
         Map<String, Room> rooms = seedRooms(facilities);
         seedBookings(rooms);
+        backfillMissingBookingCodes();
     }
 
     private Map<String, Facility> seedFacilities() {
@@ -253,6 +257,7 @@ public class DataSeeder implements CommandLineRunner {
                 String[] booker = bookers.get(created % bookers.size());
 
                 Booking booking = Booking.builder()
+                        .bookingCode(generateUniqueBookingCode())
                         .title(selectedRooms.size() > 1 ? title + " (Gabungan)" : title)
                         .bookedByName(booker[0])
                         .email(booker[1])
@@ -271,6 +276,50 @@ public class DataSeeder implements CommandLineRunner {
 
         if (created > 0) {
             log.info("Seeded {} bookings (total in DB: {})", created, existingCount + created);
+        }
+    }
+
+    private void backfillMissingBookingCodes() {
+        List<Booking> allBookings = bookingRepository.findAll();
+        List<Booking> missingCodeBookings = allBookings.stream()
+                .filter(b -> b.getBookingCode() == null || b.getBookingCode().isBlank())
+                .toList();
+
+        if (missingCodeBookings.isEmpty()) {
+            return;
+        }
+
+        Set<String> usedCodes = allBookings.stream()
+                .map(Booking::getBookingCode)
+                .filter(code -> code != null && !code.isBlank())
+                .map(String::toUpperCase)
+                .collect(Collectors.toCollection(HashSet::new));
+
+        for (Booking booking : missingCodeBookings) {
+            String code = generateUniqueBookingCode(usedCodes);
+            usedCodes.add(code);
+            booking.setBookingCode(code);
+        }
+
+        bookingRepository.saveAllAndFlush(missingCodeBookings);
+        log.info("Backfilled booking codes for {} existing bookings", missingCodeBookings.size());
+    }
+
+    private String generateUniqueBookingCode() {
+        return generateUniqueBookingCode(Set.of());
+    }
+
+    private String generateUniqueBookingCode(Set<String> extraUsedCodes) {
+        while (true) {
+            StringBuilder sb = new StringBuilder("BK-");
+            for (int i = 0; i < 6; i++) {
+                sb.append(BOOKING_CODE_CHARS.charAt(SECURE_RANDOM.nextInt(BOOKING_CODE_CHARS.length())));
+            }
+            String candidate = sb.toString();
+            if (!extraUsedCodes.contains(candidate)
+                    && !bookingRepository.existsByBookingCodeIgnoreCase(candidate)) {
+                return candidate;
+            }
         }
     }
 

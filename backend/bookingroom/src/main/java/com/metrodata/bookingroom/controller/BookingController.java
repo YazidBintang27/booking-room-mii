@@ -1,5 +1,6 @@
 package com.metrodata.bookingroom.controller;
 
+import com.metrodata.bookingroom.dto.request.BookingCodeRequest;
 import com.metrodata.bookingroom.dto.request.BookingRequest;
 import com.metrodata.bookingroom.dto.response.BaseResponse;
 import com.metrodata.bookingroom.dto.response.BookingResponse;
@@ -70,9 +71,26 @@ public class BookingController {
         return ResponseEntity.ok(response);
     }
 
+    @PostMapping("/{id}/verify-code")
+    public ResponseEntity<BaseResponse<Void>> verifyBookingCode(
+            @PathVariable Long id,
+            @Valid @RequestBody BookingCodeRequest request
+    ) {
+        bookingService.verifyBookingCode(id, request.getBookingCode());
+        BaseResponse<Void> response = BaseResponse.<Void>builder()
+                .success(true)
+                .status(HttpStatus.OK.value())
+                .message("Kode booking valid")
+                .build();
+        return ResponseEntity.ok(response);
+    }
+
     @PatchMapping("/{id}/cancel")
-    public ResponseEntity<BaseResponse<Void>> cancelBooking(@PathVariable Long id) {
-        bookingService.cancelBooking(id);
+    public ResponseEntity<BaseResponse<Void>> cancelBooking(
+            @PathVariable Long id,
+            @Valid @RequestBody BookingCodeRequest request
+    ) {
+        bookingService.cancelBooking(id, request.getBookingCode());
         BaseResponse<Void> response = BaseResponse.<Void>builder()
                 .success(true)
                 .status(HttpStatus.OK.value())

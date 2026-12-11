@@ -61,4 +61,8 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     );
 
     boolean existsByRoomsId(Long roomId);
+
+    boolean existsByBookingCodeIgnoreCase(String bookingCode);
+
+    List<Booking> findByBookingCodeIsNull();
 }

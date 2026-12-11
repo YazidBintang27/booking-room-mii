@@ -1,5 +1,6 @@
 package com.metrodata.bookingroom.dto.response;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.metrodata.bookingroom.entity.enums.BookingStatus;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -18,6 +19,10 @@ import java.util.List;
 @AllArgsConstructor
 public class BookingResponse {
     private Long id;
+
+    @JsonInclude(JsonInclude.Include.NON_NULL)
+    private String bookingCode;
+
     private String title;
     private String bookedByName;
     private String email;

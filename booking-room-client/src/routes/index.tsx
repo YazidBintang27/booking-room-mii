@@ -36,6 +36,9 @@ function SchedulePage() {
   const [presetRoomId, setPresetRoomId] = useState<number | undefined>()
   const [presetDate, setPresetDate] = useState<string | undefined>()
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null)
+  const [verifiedBookingCode, setVerifiedBookingCode] = useState<
+    string | undefined
+  >()
 
   const [selectedBooking, setSelectedBooking] = useState<Booking | null>(null)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
@@ -50,6 +53,7 @@ function SchedulePage() {
 
   const handleOpenCreateModal = (roomId?: number, targetDate?: string) => {
     setEditingBooking(null)
+    setVerifiedBookingCode(undefined)
     setPresetRoomId(roomId)
     setPresetDate(getNextBookableDate(targetDate ?? date))
     setIsFormOpen(true)
@@ -60,8 +64,9 @@ function SchedulePage() {
     setIsDetailOpen(true)
   }
 
-  const handleOpenEditFromDetail = (booking: Booking) => {
+  const handleOpenEditFromDetail = (booking: Booking, code: string) => {
     setEditingBooking(booking)
+    setVerifiedBookingCode(code)
     setPresetRoomId(booking.rooms[0]?.id)
     setPresetDate(dayjs(booking.startTime).format('YYYY-MM-DD'))
     setIsFormOpen(true)
@@ -142,6 +147,7 @@ function SchedulePage() {
         defaultRoomId={presetRoomId}
         defaultDate={presetDate}
         editingBooking={editingBooking}
+        verifiedBookingCode={verifiedBookingCode}
       />
 
       <BookingDetailModal
