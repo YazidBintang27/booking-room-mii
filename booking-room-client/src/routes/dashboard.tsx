@@ -1,15 +1,11 @@
 import { useMemo, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import dayjs from 'dayjs'
-import isBetween from 'dayjs/plugin/isBetween'
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter'
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore'
 import {
-  CalendarDays,
   ChevronLeft,
   ChevronRight,
-  DoorClosed,
-  DoorOpen,
   Link2,
   Plus,
   Search,
@@ -37,16 +33,11 @@ import { BookingDetailModal } from '@/components/dashboard/booking-detail-modal'
 import { BookingFormModal } from '@/components/dashboard/booking-form-modal'
 import { useBookings } from '@/hooks/use-bookings'
 import { useRooms } from '@/hooks/use-rooms'
-import {
-  formatTimeRange,
-  getNextBookableDate,
-  isBookingInRoom,
-} from '@/lib/date-utils'
+import { formatTimeRange, getNextBookableDate } from '@/lib/date-utils'
 import { getRoomColorTheme } from '@/lib/room-colors'
 import { cn } from '@/lib/utils'
 import type { Booking } from '@/types/booking'
 
-dayjs.extend(isBetween)
 dayjs.extend(isSameOrAfter)
 dayjs.extend(isSameOrBefore)
 
@@ -137,29 +128,7 @@ function BookingHistoryPage() {
     })
   }, [activeBookings, period])
 
-  // 2. Kalkulasi Ringkasan Global & Status Ruangan Saat Ini
-  const stats = useMemo(() => {
-    const now = dayjs()
-    const bookedRoomsNow = activeRooms.filter((room) =>
-      activeBookings.some(
-        (b) =>
-          b.status === 'CONFIRMED' &&
-          isBookingInRoom(b, room.id) &&
-          now.isBetween(dayjs(b.startTime), dayjs(b.endTime), null, '[)'),
-      ),
-    ).length
-
-    const availableRoomsNow = activeRooms.length - bookedRoomsNow
-
-    return {
-      totalBookings: activeBookings.length,
-      availableRoomsNow,
-      bookedRoomsNow,
-      totalActiveRooms: activeRooms.length,
-    }
-  }, [activeBookings, activeRooms])
-
-  // 3. Filter daftar booking berdasarkan pencarian teks
+  // 2. Filter daftar booking berdasarkan pencarian teks
   const filteredBookings = useMemo(() => {
     const keyword = searchQuery.trim().toLowerCase()
 
@@ -248,60 +217,8 @@ function BookingHistoryPage() {
           Memuat data booking...
         </div>
       ) : (
-        <>
-          {/* Ringkasan Angka Kompak */}
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Card className="border-l-4 border-l-blue-600 py-3">
-              <CardContent className="flex items-center justify-between py-0">
-                <div>
-                  <p className="text-[11px] font-medium text-slate-500 uppercase">
-                    Total Booking
-                  </p>
-                  <p className="mt-0.5 text-xl font-bold text-slate-900">
-                    {stats.totalBookings}
-                  </p>
-                </div>
-                <CalendarDays className="h-5 w-5 text-blue-600" />
-              </CardContent>
-            </Card>
-
-            <Card className="border-l-4 border-l-emerald-600 py-3">
-              <CardContent className="flex items-center justify-between py-0">
-                <div>
-                  <p className="text-[11px] font-medium text-slate-500 uppercase">
-                    Room Tersedia
-                  </p>
-                  <p className="mt-0.5 text-xl font-bold text-slate-900">
-                    {stats.availableRoomsNow}
-                    <span className="ml-1.5 text-xs font-normal text-slate-500">
-                      dari {stats.totalActiveRooms} ruangan
-                    </span>
-                  </p>
-                </div>
-                <DoorOpen className="h-5 w-5 text-emerald-600" />
-              </CardContent>
-            </Card>
-
-            <Card className="border-l-4 border-l-amber-500 py-3">
-              <CardContent className="flex items-center justify-between py-0">
-                <div>
-                  <p className="text-[11px] font-medium text-slate-500 uppercase">
-                    Room Dipesan
-                  </p>
-                  <p className="mt-0.5 text-xl font-bold text-slate-900">
-                    {stats.bookedRoomsNow}
-                    <span className="ml-1.5 text-xs font-normal text-slate-500">
-                      sedang dipakai saat ini
-                    </span>
-                  </p>
-                </div>
-                <DoorClosed className="h-5 w-5 text-amber-500" />
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Tabel Daftar Booking (Interaktif + Pagination, tanpa kolom Status) */}
-          <Card>
+        /* Tabel Daftar Booking (Interaktif + Pagination, tanpa kolom Status) */
+        <Card>
             <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-4 border-b pb-4">
               <div>
                 <CardTitle className="text-base">
@@ -563,7 +480,6 @@ function BookingHistoryPage() {
               )}
             </CardContent>
           </Card>
-        </>
       )}
 
       <BookingDetailModal
