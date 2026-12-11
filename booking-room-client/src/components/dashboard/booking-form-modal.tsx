@@ -390,7 +390,7 @@ export function BookingFormModal({
                           {primaryRoom.capacity + partnerRoom.capacity} orang
                         </strong>{' '}
                         ({primaryRoom.capacity} + {partnerRoom.capacity} org)
-                      </p>
+                        </p>
                     </div>
                   </div>
 

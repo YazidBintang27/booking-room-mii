@@ -1,15 +1,15 @@
 import { useMemo, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import dayjs from 'dayjs'
+import isBetween from 'dayjs/plugin/isBetween'
 import isSameOrAfter from 'dayjs/plugin/isSameOrAfter'
 import isSameOrBefore from 'dayjs/plugin/isSameOrBefore'
 import {
-  Award,
-  CalendarClock,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
-  Clock,
+  DoorClosed,
+  DoorOpen,
   Link2,
   Plus,
   Search,
@@ -37,11 +37,16 @@ import { BookingDetailModal } from '@/components/dashboard/booking-detail-modal'
 import { BookingFormModal } from '@/components/dashboard/booking-form-modal'
 import { useBookings } from '@/hooks/use-bookings'
 import { useRooms } from '@/hooks/use-rooms'
-import { formatTimeRange, getNextBookableDate } from '@/lib/date-utils'
+import {
+  formatTimeRange,
+  getNextBookableDate,
+  isBookingInRoom,
+} from '@/lib/date-utils'
 import { getRoomColorTheme } from '@/lib/room-colors'
 import { cn } from '@/lib/utils'
 import type { Booking } from '@/types/booking'
 
+dayjs.extend(isBetween)
 dayjs.extend(isSameOrAfter)
 dayjs.extend(isSameOrBefore)
 
@@ -98,14 +103,17 @@ function BookingHistoryPage() {
   const [editingBooking, setEditingBooking] = useState<Booking | null>(null)
 
   const activeRooms = useMemo(() => rooms.filter((r) => r.isActive), [rooms])
+  const activeBookings = useMemo(
+    () => bookings.filter((b) => b.status !== 'CANCELLED'),
+    [bookings],
+  )
 
-  // 1. Ambil hanya booking aktif (tidak dibatalkan) sesuai rentang waktu terpilih
+  // 1. Filter booking tabel sesuai rentang waktu terpilih
   const periodBookings = useMemo(() => {
     const now = dayjs()
     const endOfToday = now.endOf('day')
 
-    return bookings.filter((b) => {
-      if (b.status === 'CANCELLED') return false
+    return activeBookings.filter((b) => {
       const start = dayjs(b.startTime)
       if (period === 'LAST_7D') {
         return (
@@ -124,55 +132,29 @@ function BookingHistoryPage() {
       }
       return true
     })
-  }, [bookings, period])
+  }, [activeBookings, period])
 
-  // 2. Kalkulasi Ringkasan & Utilisasi Ruangan
+  // 2. Kalkulasi Ringkasan Global & Status Ruangan Saat Ini
   const stats = useMemo(() => {
     const now = dayjs()
-    const upcomingCount = periodBookings.filter((b) =>
-      dayjs(b.endTime).isAfter(now),
+    const bookedRoomsNow = activeRooms.filter((room) =>
+      activeBookings.some(
+        (b) =>
+          b.status === 'CONFIRMED' &&
+          isBookingInRoom(b, room.id) &&
+          now.isBetween(dayjs(b.startTime), dayjs(b.endTime), null, '[)'),
+      ),
     ).length
 
-    let totalHours = 0
-    const roomUsageMap = new Map<number, { count: number; hours: number }>()
-
-    for (const booking of periodBookings) {
-      const durationHours = Math.max(
-        0,
-        dayjs(booking.endTime).diff(dayjs(booking.startTime), 'minute') / 60,
-      )
-      totalHours += durationHours
-
-      for (const room of booking.rooms) {
-        const current = roomUsageMap.get(room.id) ?? { count: 0, hours: 0 }
-        roomUsageMap.set(room.id, {
-          count: current.count + 1,
-          hours: current.hours + durationHours,
-        })
-      }
-    }
-
-    const roomRanking = rooms
-      .map((room) => {
-        const usage = roomUsageMap.get(room.id) ?? { count: 0, hours: 0 }
-        return {
-          room,
-          count: usage.count,
-          hours: Number(usage.hours.toFixed(1)),
-        }
-      })
-      .sort((a, b) => b.hours - a.hours || b.count - a.count)
-
-    const topRoom =
-      roomRanking.length > 0 && roomRanking[0].count > 0 ? roomRanking[0] : null
+    const availableRoomsNow = activeRooms.length - bookedRoomsNow
 
     return {
-      totalBookings: periodBookings.length,
-      upcomingCount,
-      totalHours: Number(totalHours.toFixed(1)),
-      topRoom,
+      totalBookings: activeBookings.length,
+      availableRoomsNow,
+      bookedRoomsNow,
+      totalActiveRooms: activeRooms.length,
     }
-  }, [periodBookings, rooms])
+  }, [activeBookings, activeRooms])
 
   // 3. Filter daftar booking berdasarkan pencarian teks
   const filteredBookings = useMemo(() => {
@@ -240,7 +222,7 @@ function BookingHistoryPage() {
 
   return (
     <div className="space-y-6">
-      {/* Header & Filter Periode */}
+      {/* Header Halaman */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Daftar Booking</h1>
@@ -249,31 +231,10 @@ function BookingHistoryPage() {
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="flex flex-wrap items-center gap-1 rounded-lg border bg-white p-1 shadow-2xs">
-            {PERIOD_OPTIONS.map((opt) => (
-              <Button
-                key={opt.value}
-                size="sm"
-                variant={period === opt.value ? 'default' : 'ghost'}
-                className={cn(
-                  'h-8 text-xs',
-                  period === opt.value
-                    ? 'bg-blue-700 text-white hover:bg-blue-800'
-                    : 'text-slate-600 hover:text-slate-900',
-                )}
-                onClick={() => handlePeriodChange(opt.value)}
-              >
-                {opt.label}
-              </Button>
-            ))}
-          </div>
-
-          <Button onClick={handleOpenCreate}>
-            <Plus className="mr-1.5 h-4 w-4" />
-            Buat Booking
-          </Button>
-        </div>
+        <Button onClick={handleOpenCreate}>
+          <Plus className="mr-1.5 h-4 w-4" />
+          Buat Booking
+        </Button>
       </div>
 
       {isLoading ? (
@@ -283,7 +244,7 @@ function BookingHistoryPage() {
       ) : (
         <>
           {/* Ringkasan Angka Kompak */}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-3">
             <Card className="border-l-4 border-l-blue-600 py-3">
               <CardContent className="flex items-center justify-between py-0">
                 <div>
@@ -298,50 +259,37 @@ function BookingHistoryPage() {
               </CardContent>
             </Card>
 
+            <Card className="border-l-4 border-l-emerald-600 py-3">
+              <CardContent className="flex items-center justify-between py-0">
+                <div>
+                  <p className="text-[11px] font-medium text-slate-500 uppercase">
+                    Room Tersedia
+                  </p>
+                  <p className="mt-0.5 text-xl font-bold text-slate-900">
+                    {stats.availableRoomsNow}
+                    <span className="ml-1.5 text-xs font-normal text-slate-500">
+                      dari {stats.totalActiveRooms} ruangan
+                    </span>
+                  </p>
+                </div>
+                <DoorOpen className="h-5 w-5 text-emerald-600" />
+              </CardContent>
+            </Card>
+
             <Card className="border-l-4 border-l-amber-500 py-3">
               <CardContent className="flex items-center justify-between py-0">
                 <div>
                   <p className="text-[11px] font-medium text-slate-500 uppercase">
-                    Jadwal Akan Datang
+                    Room Dipesan
                   </p>
                   <p className="mt-0.5 text-xl font-bold text-slate-900">
-                    {stats.upcomingCount}
+                    {stats.bookedRoomsNow}
+                    <span className="ml-1.5 text-xs font-normal text-slate-500">
+                      sedang dipakai saat ini
+                    </span>
                   </p>
                 </div>
-                <CalendarClock className="h-5 w-5 text-amber-500" />
-              </CardContent>
-            </Card>
-
-            <Card className="border-l-4 border-l-indigo-600 py-3">
-              <CardContent className="flex items-center justify-between py-0">
-                <div>
-                  <p className="text-[11px] font-medium text-slate-500 uppercase">
-                    Total Jam Terpakai
-                  </p>
-                  <p className="mt-0.5 text-xl font-bold text-slate-900">
-                    {stats.totalHours} Jam
-                  </p>
-                </div>
-                <Clock className="h-5 w-5 text-indigo-600" />
-              </CardContent>
-            </Card>
-
-            <Card className="border-l-4 border-l-emerald-600 py-3">
-              <CardContent className="flex items-center justify-between gap-2 py-0">
-                <div className="min-w-0">
-                  <p className="text-[11px] font-medium text-slate-500 uppercase">
-                    Ruangan Terfavorit
-                  </p>
-                  <p className="mt-0.5 truncate text-xl font-bold text-slate-900">
-                    {stats.topRoom ? stats.topRoom.room.name : '-'}
-                  </p>
-                  {stats.topRoom && (
-                    <p className="text-[11px] text-slate-500">
-                      {stats.topRoom.count}x • {stats.topRoom.hours} jam
-                    </p>
-                  )}
-                </div>
-                <Award className="h-5 w-5 shrink-0 text-emerald-600" />
+                <DoorClosed className="h-5 w-5 text-amber-500" />
               </CardContent>
             </Card>
           </div>
@@ -359,14 +307,41 @@ function BookingHistoryPage() {
                 </p>
               </div>
 
-              <div className="relative w-full sm:w-72">
-                <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-slate-400" />
-                <Input
-                  placeholder="Cari kegiatan, nama PIC, ruangan..."
-                  value={searchQuery}
-                  onChange={(e) => handleSearchChange(e.target.value)}
-                  className="h-9 pl-8 text-xs"
-                />
+              <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                <div className="relative flex-1 sm:w-64 sm:flex-initial">
+                  <Search className="pointer-events-none absolute top-2.5 left-2.5 h-4 w-4 text-slate-400" />
+                  <Input
+                    placeholder="Cari kegiatan, nama PIC, ruangan..."
+                    value={searchQuery}
+                    onChange={(e) => handleSearchChange(e.target.value)}
+                    className="h-9 pl-8 text-xs"
+                  />
+                </div>
+
+                <Select
+                  value={period}
+                  onValueChange={(val) => {
+                    if (val) handlePeriodChange(val as PeriodFilter)
+                  }}
+                >
+                  <SelectTrigger className="w-40 bg-white text-xs data-[size=default]:h-9">
+                    <SelectValue>
+                      {PERIOD_OPTIONS.find((opt) => opt.value === period)
+                        ?.label ?? 'Semua Waktu'}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    {PERIOD_OPTIONS.map((opt) => (
+                      <SelectItem
+                        key={opt.value}
+                        value={opt.value}
+                        className="text-xs"
+                      >
+                        {opt.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
             </CardHeader>
 
