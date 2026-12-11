@@ -28,9 +28,8 @@ import {
   checkBookingOverlap,
   formatTimeRange,
   getNextBookableDate,
-  getSmartDefaultTimeRange,
   isBookingOnDate,
-  isPastDateTime,
+  isPastDate,
   isSunday,
 } from '@/lib/date-utils'
 import { getRoomColorTheme } from '@/lib/room-colors'
@@ -54,6 +53,9 @@ const bookingFormSchema = z
       .min(1, 'Tanggal wajib diisi')
       .refine((val) => !isSunday(val), {
         message: 'Booking tidak tersedia pada hari Minggu',
+      })
+      .refine((val) => !isPastDate(val), {
+        message: 'Tanggal booking tidak boleh di masa lalu',
       }),
     startHour: z.string().min(1, 'Jam mulai wajib diisi'),
     endHour: z.string().min(1, 'Jam selesai wajib diisi'),
@@ -70,10 +72,6 @@ const bookingFormSchema = z
   .refine((data) => data.endHour > data.startHour, {
     message: 'Jam selesai harus lebih akhir dari jam mulai',
     path: ['endHour'],
-  })
-  .refine((data) => !isPastDateTime(data.date, data.startHour), {
-    message: 'Waktu mulai tidak boleh di masa lalu',
-    path: ['startHour'],
   })
 
 type BookingFormValues = z.infer<typeof bookingFormSchema>
@@ -117,8 +115,8 @@ export function BookingFormModal({
     defaultValues: {
       roomIds: defaultRoomId ? [defaultRoomId] : [],
       date: getNextBookableDate(defaultDate),
-      startHour: '09:00',
-      endHour: '10:00',
+      startHour: '08:00',
+      endHour: '09:00',
       title: '',
       bookedByName: '',
       email: '',
@@ -145,15 +143,14 @@ export function BookingFormModal({
       })
     } else {
       const targetDate = getNextBookableDate(defaultDate)
-      const smartTime = getSmartDefaultTimeRange(targetDate)
       setPrimaryRoomId(defaultRoomId ?? null)
       setJoinWithPartner(false)
 
       reset({
         roomIds: defaultRoomId ? [defaultRoomId] : [],
         date: targetDate,
-        startHour: smartTime.startHour,
-        endHour: smartTime.endHour,
+        startHour: '08:00',
+        endHour: '09:00',
         title: '',
         bookedByName: '',
         email: '',
@@ -170,7 +167,7 @@ export function BookingFormModal({
   const watchedBookedBy = watch('bookedByName') ?? ''
 
   const isSelectedDateSunday = isSunday(watchedDate)
-  const isSelectedTimePast = isPastDateTime(watchedDate, watchedStart)
+  const isSelectedDatePast = isPastDate(watchedDate)
 
   const primaryRoom = rooms.find((r) => r.id === primaryRoomId)
   const partnerRoom = primaryRoom?.partnerRoomId
@@ -416,13 +413,21 @@ export function BookingFormModal({
                     id="booking-date"
                     type="date"
                     min={todayMinDate}
-                    aria-invalid={Boolean(errors.date) || isSelectedDateSunday}
+                    aria-invalid={
+                      Boolean(errors.date) ||
+                      isSelectedDateSunday ||
+                      isSelectedDatePast
+                    }
                     {...register('date')}
                   />
-                  {(errors.date || isSelectedDateSunday) && (
+                  {(errors.date ||
+                    isSelectedDateSunday ||
+                    isSelectedDatePast) && (
                     <p className="text-xs text-red-500">
                       {errors.date?.message ??
-                        'Booking tidak tersedia pada hari Minggu'}
+                        (isSelectedDateSunday
+                          ? 'Booking tidak tersedia pada hari Minggu'
+                          : 'Tanggal booking tidak boleh di masa lalu')}
                     </p>
                   )}
                 </div>
@@ -432,15 +437,12 @@ export function BookingFormModal({
                   <Input
                     id="booking-start"
                     type="time"
-                    aria-invalid={
-                      Boolean(errors.startHour) || isSelectedTimePast
-                    }
+                    aria-invalid={Boolean(errors.startHour)}
                     {...register('startHour')}
                   />
-                  {(errors.startHour || isSelectedTimePast) && (
+                  {errors.startHour && (
                     <p className="text-xs text-red-500">
-                      {errors.startHour?.message ??
-                        'Waktu mulai tidak boleh di masa lalu'}
+                      {errors.startHour.message}
                     </p>
                   )}
                 </div>
@@ -663,7 +665,7 @@ export function BookingFormModal({
                 isPending ||
                 Boolean(conflictInfo) ||
                 isSelectedDateSunday ||
-                isSelectedTimePast
+                isSelectedDatePast
               }
             >
               {isPending

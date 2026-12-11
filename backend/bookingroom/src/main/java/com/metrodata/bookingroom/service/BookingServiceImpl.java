@@ -16,6 +16,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
@@ -139,8 +140,8 @@ public class BookingServiceImpl implements BookingService {
         if (startTime.getDayOfWeek() == DayOfWeek.SUNDAY) {
             throw new BadRequestException("Booking tidak tersedia pada hari Minggu");
         }
-        if (startTime.isBefore(LocalDateTime.now())) {
-            throw new BadRequestException("Waktu mulai booking tidak boleh di masa lalu");
+        if (startTime.toLocalDate().isBefore(LocalDate.now())) {
+            throw new BadRequestException("Tanggal booking tidak boleh di masa lalu");
         }
         if (!endTime.isAfter(startTime)) {
             throw new BadRequestException("Waktu selesai harus lebih akhir dari waktu mulai");

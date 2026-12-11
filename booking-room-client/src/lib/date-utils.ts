@@ -46,51 +46,22 @@ export function getNextBookableDate(dateStr?: string): string {
 }
 
 /**
- * Menghasilkan jam mulai & selesai default yang kontekstual (durasi 1 jam).
- * Jika tanggal adalah hari ini, otomatis membulatkan ke kelipatan 30 menit berikutnya.
- */
-export function getSmartDefaultTimeRange(targetDateStr?: string): {
-  startHour: string
-  endHour: string
-} {
-  const now = dayjs()
-  const todayStr = now.format('YYYY-MM-DD')
-
-  if (!targetDateStr || targetDateStr !== todayStr) {
-    return { startHour: '09:00', endHour: '10:00' }
-  }
-
-  const currentMinutes = now.hour() * 60 + now.minute()
-  const roundedStart = Math.ceil((currentMinutes + 1) / 30) * 30
-  const clampedStart = Math.max(8 * 60, Math.min(roundedStart, 20 * 60))
-  const clampedEnd = Math.min(clampedStart + 60, 21 * 60)
-
-  const formatMin = (m: number) =>
-    `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
-
-  return {
-    startHour: formatMin(clampedStart),
-    endHour: formatMin(clampedEnd),
-  }
-}
-
-/**
  * Menambahkan durasi menit ke jam "HH:mm" (dibatasi maksimal 23:59)
  */
 export function addMinutesToTime(timeStr: string, deltaMinutes: number): string {
   const [h, m] = timeStr.split(':').map(Number)
-  if (Number.isNaN(h) || Number.isNaN(m)) return '10:00'
+  if (Number.isNaN(h) || Number.isNaN(m)) return '09:00'
   const total = Math.min(h * 60 + m + deltaMinutes, 23 * 60 + 59)
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`
 }
 
 /**
- * Mengecek apakah kombinasi tanggal + jam sudah terlewat dari waktu saat ini
+ * Mengecek apakah tanggal sudah terlewat dari hari ini
  */
-export function isPastDateTime(dateStr: string, timeStr: string): boolean {
-  if (!dateStr || !timeStr) return false
-  const candidate = dayjs(`${dateStr}T${timeStr}:00`)
-  return candidate.isValid() && candidate.isBefore(dayjs())
+export function isPastDate(dateStr: string): boolean {
+  if (!dateStr) return false
+  const candidate = dayjs(dateStr).startOf('day')
+  return candidate.isValid() && candidate.isBefore(dayjs().startOf('day'))
 }
 
 /**
